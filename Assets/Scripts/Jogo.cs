@@ -65,8 +65,8 @@ public partial class Jogo : MonoBehaviour
         cam.backgroundColor = Color.black;
     }
 
-    /// Cenário animado da nação do elemento (fogo vivo, chuva, pedras caindo ou ventania).
-    void MostrarFundo(Elemento tema, bool vaatu = false)
+    /// Ajusta a câmera e monta o cenário animado.
+    void MostrarFundo(Elemento tema, bool vaatu = false, string fundo = null)
     {
         if (cenario != null) Destroy(cenario.gameObject);
         bool ultima = estado != EstadoJogo.Menu && fase == Fases.Lista.Length - 1;
@@ -75,7 +75,7 @@ public partial class Jogo : MonoBehaviour
         cam.transform.position = new Vector3(0, 2.5f, -10f);
         intensidadeTremor = 0;
         tremorAte = 0;
-        cenario = CenarioAnimado.Criar(tema, cam, vaatu);
+        cenario = CenarioAnimado.Criar(tema, cam, vaatu, fundo);
         cenario.transform.SetParent(transform, true);
         float meiaLargura = cam.orthographicSize * cam.aspect;
         Lutador.LimiteArena = Mathf.Min(7.4f, meiaLargura - 0.3f);
@@ -122,8 +122,9 @@ public partial class Jogo : MonoBehaviour
         LimparFase();
         Time.timeScale = 1f;
         fase = i;
-        MostrarFundo(Fases.Lista[i].elemento, Fases.Lista[i].cenarioVaatu);
-        TocarMusicaDaFase(Fases.Lista[i]);
+        var dados = Fases.Lista[i];
+        MostrarFundo(dados.elemento, dados.cenarioVaatu, dados.fundo);
+        TocarMusicaDaFase(dados);
         raiz = new GameObject("Fase" + (i + 1));
 
         var gj = new GameObject("Jogador");
@@ -189,7 +190,8 @@ public partial class Jogo : MonoBehaviour
             cam.orthographicSize = Mathf.Max(4.5f, (Lutador.LimiteArena + 0.5f) / aspectoArena);
             cam.transform.position = new Vector3(0, 2.5f, -10f);
             if (cenario != null) Destroy(cenario.gameObject);
-            cenario = CenarioAnimado.Criar(Fases.Lista[fase].elemento, cam, Fases.Lista[fase].cenarioVaatu);
+            var dados = Fases.Lista[fase];
+            cenario = CenarioAnimado.Criar(dados.elemento, cam, dados.cenarioVaatu, dados.fundo);
             cenario.transform.SetParent(transform, true);
         }
         Vector2 centroCamera = new Vector2(0f, 2.5f);
@@ -436,7 +438,7 @@ public partial class Jogo : MonoBehaviour
                 bool temProximaFase = fase + 1 < Fases.Lista.Length;
                 var vitoria = PainelMensagem(largura, altura, venceuPorTempo ? "Vitória por tempo" : "Vitória!",
                     venceuPorTempo ? "Você terminou com uma proporção maior de vida." :
-                    "Fase concluída  ·  " + Fases.Lista[fase].Guardioes, "", "", true);
+                    "Fase concluída  ·  " + Fases.Lista[fase].Guardioes, Fases.Lista[fase].titulo, "", true);
                 if (BotaoInterface(vitoria, temProximaFase ? "Próxima fase  ·  Enter" : "Ver final  ·  Enter"))
                 {
                     if (temProximaFase) IniciarFase(fase + 1);
@@ -446,7 +448,7 @@ public partial class Jogo : MonoBehaviour
 
             case EstadoJogo.Derrota:
                 var derrota = PainelMensagem(largura, altura, venceuPorTempo ? "Tempo esgotado" : "Derrota",
-                    "Enter tenta de novo  ·  Esc volta ao menu", "", "", true);
+                    "Enter tenta de novo  ·  Esc volta ao menu", Fases.Lista[fase].titulo, "", true);
                 if (BotaoInterface(new Rect(derrota.x, derrota.y, (derrota.width - 12) * 0.5f, derrota.height), "Tentar de novo"))
                     IniciarFase(fase);
                 if (BotaoInterface(new Rect(derrota.center.x + 6, derrota.y, (derrota.width - 12) * 0.5f, derrota.height),

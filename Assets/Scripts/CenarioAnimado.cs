@@ -1,17 +1,8 @@
 using System.Collections.Generic;
 using UnityEngine;
 
-// Cenário animado em pixel art, gerado por código (sem arquivos de imagem).
-// Um tema por elemento, cada um com o emblema da sua nação ao fundo:
-//   Fogo  -> fogo vivo atrás da arena + brasas subindo
-//   Agua  -> chuva (atrás e na frente), respingos, relâmpagos e mar agitado
-//   Terra -> pedras caindo do céu, impacto com poeira e detritos
-//   Ar    -> ventania: rajadas, folhas voando e nuvens correndo
-//   Vaatu -> (fase de Hallison) mundo espiritual das trevas: eclipse vermelho,
-//            símbolo de Vaatu (desenhado no código, em SimboloVaatu), espinhos negros,
-//            fendas de energia, névoa sombria e espíritos subindo em espiral
-// Uso: CenarioAnimado.Criar(Elemento.Fogo);   (chão do jogo em y = 0)
-//      CenarioAnimado.Criar(Elemento.Fogo, cam, true);   (cenário de Vaatu)
+// Fundos ilustrados do ICEA com efeitos procedurais em camadas.
+// O cenário procedural completo também é usado pelo menu e como reserva.
 
 public class CenarioAnimado : MonoBehaviour
 {
@@ -25,7 +16,8 @@ public class CenarioAnimado : MonoBehaviour
     float ppu, alturaTela, larguraTela, yBase, yTopo, t;
     int largPx;
 
-    SpriteRenderer emblema, flash, ceu, corona;
+    SpriteRenderer emblema, flash, ceu, corona, fundoIcea;
+    readonly List<Object> recursosGerados = new List<Object>();
     Vector3 escalaEmblema, posEmblema;
     float proximoPulso = 2.5f, pulso;
 
@@ -52,19 +44,39 @@ public class CenarioAnimado : MonoBehaviour
     float proximoRelampago = 3f, proximaRocha = 0.5f;
     Vector3 cameraPos0;
 
-    public static CenarioAnimado Criar(Elemento tema, Camera camera = null, bool vaatu = false)
+    public static CenarioAnimado Criar(Elemento tema, Camera camera = null, bool vaatu = false, string fundo = null)
     {
         var go = new GameObject(vaatu ? "Cenario_Vaatu" : "Cenario_" + tema);
         var c = go.AddComponent<CenarioAnimado>();
         c.tema = tema;
         c.vaatu = vaatu;
         c.cam = camera != null ? camera : Camera.main;
-        c.Montar();
+        c.Montar(fundo);
         return c;
     }
 
+    void AjustarFundoIcea()
+    {
+        // A linha de combate fica a 22% da altura da arte, contada da base.
+        const float piso = 0.22f;
+        const float margem = 0.5f;
+        Vector2 tamanho = fundoIcea.sprite.bounds.size;
+        float meiaAltura = cam.orthographicSize + margem;
+        float altura = Mathf.Max((meiaAltura - cameraPos0.y) / piso,
+                                 (meiaAltura + cameraPos0.y) / (1f - piso));
+        float largura = Mathf.Max(altura * tamanho.x / tamanho.y,
+                                  2f * (cam.orthographicSize * cam.aspect + margem));
+        fundoIcea.transform.localScale = new Vector3(largura / tamanho.x, altura / tamanho.y, 1f);
+        fundoIcea.transform.localPosition = new Vector3(0f, altura * (0.5f - piso), 0f);
+    }
+
+    void LateUpdate()
+    {
+        if (fundoIcea != null) AjustarFundoIcea();
+    }
+
     // ======================================================================
-    void Montar()
+    void Montar(string fundo)
     {
         if (cam == null) { Debug.LogWarning("CenarioAnimado: nenhuma câmera encontrada."); return; }
         alturaTela = cam.orthographicSize * 2f;
@@ -76,14 +88,28 @@ public class CenarioAnimado : MonoBehaviour
         yBase = cameraPos0.y - alturaTela / 2f;
         yTopo = cameraPos0.y + alturaTela / 2f;
 
+        if (!string.IsNullOrEmpty(fundo))
+        {
+            var sprite = Resources.Load<Sprite>("Cenarios/ICEA/" + fundo);
+            if (sprite != null)
+            {
+                fundoIcea = ceu = NovoRenderer(fundo, sprite, OrdemCeu, Vector3.zero);
+                AjustarFundoIcea();
+            }
+            else Debug.LogWarning("CenarioAnimado: fundo do ICEA ausente: " + fundo);
+        }
+
         raizParticulas = new GameObject("Particulas").transform;
         raizParticulas.SetParent(transform, false);
         CriarSpritesBase();
 
-        MontarCeu();
-        MontarMontanhas();
+        if (fundoIcea == null)
+        {
+            MontarCeu();
+            MontarMontanhas();
+            MontarChao();
+        }
         MontarNuvens();
-        MontarChao();
         if (vaatu)
         {
             MontarEmblemaVaatu();
@@ -93,7 +119,7 @@ public class CenarioAnimado : MonoBehaviour
             for (int i = 0; i < 26; i++) NovaNevoa(true);
             return;
         }
-        MontarEmblema();
+        if (fundoIcea == null) MontarEmblema();
 
         switch (tema)
         {
@@ -109,18 +135,21 @@ public class CenarioAnimado : MonoBehaviour
 
     uint Rnd() { semente ^= semente << 13; semente ^= semente >> 17; semente ^= semente << 5; return semente; }
 
-    static Texture2D NovaTextura(int w, int h)
+    Texture2D NovaTextura(int w, int h)
     {
         var tex = new Texture2D(w, h, TextureFormat.RGBA32, false);
         tex.filterMode = FilterMode.Point;
         tex.wrapMode = TextureWrapMode.Clamp;
+        recursosGerados.Add(tex);
         return tex;
     }
 
     Sprite NovoSprite(Texture2D tex, Vector2 pivo, float ppuSprite = -1f)
     {
         tex.Apply();
-        return Sprite.Create(tex, new Rect(0, 0, tex.width, tex.height), pivo, ppuSprite > 0 ? ppuSprite : ppu);
+        var sprite = Sprite.Create(tex, new Rect(0, 0, tex.width, tex.height), pivo, ppuSprite > 0 ? ppuSprite : ppu);
+        recursosGerados.Add(sprite);
+        return sprite;
     }
 
     SpriteRenderer NovoRenderer(string nome, Sprite sp, int ordem, Vector3 pos, Transform pai = null)
@@ -177,11 +206,11 @@ public class CenarioAnimado : MonoBehaviour
     // ---------------------------- montanhas -------------------------------
     void MontarMontanhas()
     {
+        if (vaatu) { MontarEspinhosVaatu(); return; }
         int h = 90;
         var tex = NovaTextura(largPx, h);
         var px = new Color32[largPx * h];
         Color32 longe, perto;
-        if (vaatu) { MontarEspinhosVaatu(); return; }
         switch (tema)
         {
             case Elemento.Fogo: longe = C(92, 26, 26); perto = C(44, 14, 18); break;
@@ -239,6 +268,7 @@ public class CenarioAnimado : MonoBehaviour
             float yN = Mathf.Lerp(Mathf.Max(yBase, 0) + Px(40), yTopo - Px(10), (i + 0.5f) / qtd);
             float xN = (Rnd() % 1000) / 1000f * larguraTela - larguraTela / 2f;
             var sr = NovoRenderer("Nuvem", NovoSprite(tex, new Vector2(0.5f, 0.5f)), OrdemNuvem, new Vector3(xN, yN, 0));
+            if (fundoIcea != null) sr.color = new Color(1f, 1f, 1f, 0.18f);
             rolantes.Add(new Rolante { tr = sr.transform, vel = -Px(vel * (0.7f + 0.6f * i / qtd)), largura = Px(w) });
         }
     }
@@ -573,7 +603,7 @@ public class CenarioAnimado : MonoBehaviour
     void MontarEmblemaVaatu()
     {
         float chao = Mathf.Max(0f, yBase);
-        float yC = Mathf.Lerp(chao, yTopo, 0.44f);
+        float yC = Mathf.Lerp(chao, yTopo, fundoIcea != null ? 0.66f : 0.44f);
 
         var texSimb = TexturaSimboloVaatu();
         float altSimb = texSimb.height;
@@ -607,7 +637,8 @@ public class CenarioAnimado : MonoBehaviour
             }
         tc.SetPixels32(pc); td.SetPixels32(pd);
         corona = NovoRenderer("Eclipse_Corona", NovoSprite(tc, new Vector2(0.5f, 0.5f)), OrdemEmblema - 2, new Vector3(0, yEclipse, 0));
-        NovoRenderer("Eclipse_Disco", NovoSprite(td, new Vector2(0.5f, 0.5f)), OrdemEmblema - 1, new Vector3(0, yEclipse, 0));
+        var disco = NovoRenderer("Eclipse_Disco", NovoSprite(td, new Vector2(0.5f, 0.5f)), OrdemEmblema - 1, new Vector3(0, yEclipse, 0));
+        if (fundoIcea != null) disco.color = new Color(1f, 1f, 1f, 0.32f);
 
         var sp = NovoSprite(texSimb, new Vector2(0.5f, 0.5f));
         posEmblema = new Vector3(0, yC, 0);
@@ -654,7 +685,7 @@ public class CenarioAnimado : MonoBehaviour
             float cs = 1f + 0.04f * Mathf.Sin(t * 1.3f) + 0.12f * batida;
             corona.transform.localScale = new Vector3(cs, cs, 1f);
             float b = 0.8f + 0.2f * Mathf.PerlinNoise(t * 2f, 3f);
-            corona.color = new Color(b, b, b, 1f);
+            corona.color = new Color(b, b, b, fundoIcea != null ? 0.52f : 1f);
         }
         if (emblema != null)
         {
@@ -662,7 +693,7 @@ public class CenarioAnimado : MonoBehaviour
             emblema.transform.localPosition = posEmblema + new Vector3(0, flutua, 0);
             emblema.transform.localScale = escalaEmblema * (1f + 0.015f * Mathf.Sin(t * 1.6f) + 0.05f * batida);
             float br = 0.82f + 0.12f * Mathf.Sin(t * 2.1f) + 0.3f * batida;
-            emblema.color = new Color(Mathf.Min(1f, br), Mathf.Min(1f, br * 0.95f), Mathf.Min(1f, br * 0.95f), 1f);
+            emblema.color = new Color(Mathf.Min(1f, br), Mathf.Min(1f, br * 0.95f), Mathf.Min(1f, br * 0.95f), fundoIcea != null ? 0.55f : 1f);
         }
         ceu.color = Color.Lerp(Color.white, new Color(1.5f, 1.1f, 1.1f), batida * 0.6f);
     }
@@ -683,7 +714,12 @@ public class CenarioAnimado : MonoBehaviour
             paletaFogo[i] = Color32.Lerp(chaves[k], chaves[k + 1], p - k);
         }
         for (int i = 0; i < 40; i++) PassoFogo(); // já começa aceso
-        NovoRenderer("FogoVivo", NovoSprite(texFogo, new Vector2(0.5f, 0f), ppu / 2f), OrdemFogo, new Vector3(0, -Px(2), 0));
+        var fogo = NovoRenderer("FogoVivo", NovoSprite(texFogo, new Vector2(0.5f, 0f), ppu / 2f), OrdemFogo, new Vector3(0, -Px(2), 0));
+        if (fundoIcea != null)
+        {
+            fogo.transform.localScale = new Vector3(1f, 0.36f, 1f);
+            fogo.color = new Color(1f, 0.87f, 0.67f, 0.15f);
+        }
     }
 
     void PassoFogo()
@@ -730,6 +766,13 @@ public class CenarioAnimado : MonoBehaviour
                 }
             tex.SetPixels32(px);
             var sr = NovoRenderer("Mar" + camada, NovoSprite(tex, new Vector2(0.5f, 0f)), OrdemMontanha + 2 + camada, Vector3.zero);
+            if (fundoIcea != null)
+            {
+                // Pequenas ondulações translúcidas sobre o pavimento molhado.
+                sr.transform.localPosition = new Vector3(0f, -Px(12 + camada * 13), 0f);
+                sr.transform.localScale = new Vector3(1f, 0.22f, 1f);
+                sr.color = new Color(0.72f, 0.83f, 0.97f, 0.19f);
+            }
             rolantes.Add(new Rolante { tr = sr.transform, vel = Px(camada == 0 ? 8f : -14f), largura = -Px(32) }); // largura < 0: oscila em ciclo de 32 px
         }
     }
@@ -965,7 +1008,9 @@ public class CenarioAnimado : MonoBehaviour
             case Elemento.Fogo:
                 acumFogo += dt;
                 if (acumFogo >= 1f / 24f) { acumFogo = 0; PassoFogo(); }
-                ceu.color = Color.Lerp(new Color(0.85f, 0.85f, 0.85f), Color.white, Mathf.PerlinNoise(t * 3f, 5f));
+                float luminosidade = fundoIcea != null ? 0.96f : 0.85f;
+                ceu.color = Color.Lerp(new Color(luminosidade, luminosidade, luminosidade),
+                    Color.white, Mathf.PerlinNoise(t * 3f, 5f));
                 break;
             case Elemento.Agua:
                 proximoRelampago -= dt;
@@ -981,6 +1026,7 @@ public class CenarioAnimado : MonoBehaviour
                 ceu.color = Color.Lerp(Color.white, new Color(1.6f, 1.7f, 1.9f), fc.a);
                 break;
             case Elemento.Terra:
+                if (fundoIcea != null) break;
                 proximaRocha -= dt;
                 if (proximaRocha <= 0f) { proximaRocha = Random.Range(0.35f, 1.1f); NovaRocha(); }
                 break;
@@ -1109,6 +1155,6 @@ public class CenarioAnimado : MonoBehaviour
 
     void OnDestroy()
     {
-        if (texFogo != null) Destroy(texFogo);
+        foreach (var recurso in recursosGerados) Destroy(recurso);
     }
 }

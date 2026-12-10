@@ -29,18 +29,18 @@ public partial class Jogo
     {
         versus.Reiniciar();
         MontarArenaVersus();
-        TocarMusicaDaFase(Fases.Lista[versus.Arena]);
+        TocarMusicaDaFase(Fases.ArenaVersus(versus.Arena));
         IniciarRoundVersus();
     }
 
     void MontarArenaVersus()
     {
         if (cenario != null) Destroy(cenario.gameObject);
-        var arena = Fases.Lista[versus.Arena];
+        var arena = Fases.ArenaVersus(versus.Arena);
         aspectoArena = cam.aspect;
         cam.orthographicSize = Mathf.Max(4.5f, BordaCameraVersus / aspectoArena);
         cam.transform.position = new Vector3(0f, 2.5f, -10f);
-        cenario = CenarioAnimado.Criar(arena.elemento, cam, arena.cenarioVaatu);
+        cenario = CenarioAnimado.Criar(arena.elemento, cam, arena.cenarioVaatu, arena.fundo);
         cenario.transform.SetParent(transform, true);
         Lutador.LimiteArena = LimiteVersus;
     }
@@ -79,8 +79,8 @@ public partial class Jogo
                 if (esc) IrParaMenu();
                 else if (confirmar) IniciarPartidaVersus();
                 else if (Teclado.Apertou(Tecla.Um) || Teclado.Apertou(Tecla.Dois)) versus.TrocarPersonagens();
-                else if (Teclado.Apertou(Tecla.Esquerda)) versus.MudarArena(-1, Fases.Lista.Length);
-                else if (Teclado.Apertou(Tecla.Direita)) versus.MudarArena(1, Fases.Lista.Length);
+                else if (Teclado.Apertou(Tecla.Esquerda)) versus.MudarArena(-1, Fases.TotalArenasVersus);
+                else if (Teclado.Apertou(Tecla.Direita)) versus.MudarArena(1, Fases.TotalArenasVersus);
                 break;
 
             case EstadoJogo.Intro:

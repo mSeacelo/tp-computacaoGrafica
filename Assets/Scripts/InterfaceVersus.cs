@@ -21,7 +21,7 @@ public partial class Jogo
         {
             case EstadoJogo.Intro:
                 if (NoEstado < 0.85f)
-                    PainelMensagem(largura, altura, "ROUND " + versus.Round, Fases.Lista[versus.Arena].titulo, "", "");
+                    PainelMensagem(largura, altura, "ROUND " + versus.Round, Fases.ArenaVersus(versus.Arena).titulo, "", "");
                 else if (NoEstado < 1.9f)
                     PainelMensagem(largura, altura, "PREPAREM-SE", jogador.nome + "  ×  " + jogador2.nome, "", "");
                 else
@@ -76,13 +76,12 @@ public partial class Jogo
         if (BotaoInterface(new Rect(largura * 0.5f - 146f, y + 473, 292, 38), "Trocar lados · 1 / 2", false))
             versus.TrocarPersonagens();
 
-        var arena = Fases.Lista[versus.Arena];
         Rect selecao = new Rect(x, y + 524, w, 54);
         Moldura(selecao, Borda);
-        if (BotaoInterface(new Rect(x, selecao.y, 54, 54), "←", false)) versus.MudarArena(-1, Fases.Lista.Length);
-        if (BotaoInterface(new Rect(x + w - 54, selecao.y, 54, 54), "→", false)) versus.MudarArena(1, Fases.Lista.Length);
-        GUI.Label(new Rect(x + 57, selecao.y + 1, w - 114, 20), "Arena " + (versus.Arena + 1) + " / " + Fases.Lista.Length, sRotulo);
-        GUI.Label(new Rect(x + 57, selecao.y + 20, w - 114, 30), arena.titulo, sAcao);
+        if (BotaoInterface(new Rect(x, selecao.y, 54, 54), "←", false)) versus.MudarArena(-1, Fases.TotalArenasVersus);
+        if (BotaoInterface(new Rect(x + w - 54, selecao.y, 54, 54), "→", false)) versus.MudarArena(1, Fases.TotalArenasVersus);
+        GUI.Label(new Rect(x + 57, selecao.y + 1, w - 114, 20), "Arena " + (versus.Arena + 1) + " / " + Fases.TotalArenasVersus, sRotulo);
+        GUI.Label(new Rect(x + 57, selecao.y + 20, w - 114, 30), Fases.ArenaVersus(versus.Arena).titulo, sAcao);
 
         Rect botoes = new Rect(x, y + 593, w, 52);
         if (BotaoInterface(ColunaVersus(botoes, 0, 2), "Voltar · Esc", false)) IrParaMenu();
