@@ -6,7 +6,9 @@ public enum Ambiente { Menu, Manha, Tarde, Entardecer, Chuva, Noite, Grafite }
 /// Ilustração do ICEA com camadas naturais, independentes do componente curricular.
 public class CenarioAnimado : MonoBehaviour
 {
-    enum Tipo { Nuvem, Folha, Rajada, Passaro, Papel, Gota, Poco, Luz }
+    enum Tipo { Nuvem, Folha, Rajada, Passaro, Papel, Gota, Poco, Luz, Sombra }
+
+    static readonly int[] Bayer2 = { 0, 2, 3, 1 };
 
     class Particula
     {
@@ -45,7 +47,7 @@ public class CenarioAnimado : MonoBehaviour
             float u = (x - 31.5f) / 32f;
             float v = (y - 7.5f) / 8f;
             float densidade = 1f - u * u - v * v + (Mathf.PerlinNoise(x * 0.12f, y * 0.25f) - 0.55f) * 0.8f;
-            int bayer = ((x & 1) << 1) ^ (y & 1) ^ ((y & 1) << 1);
+            int bayer = Bayer2[(y & 1) * 2 + (x & 1)];
             float alfa = Mathf.Floor(Mathf.Clamp01(densidade) * 3f + bayer * 0.25f) / 3f;
             return new Color(0.89f, 0.94f, 1f, alfa);
         });
@@ -70,6 +72,7 @@ public class CenarioAnimado : MonoBehaviour
             case Ambiente.Grafite:
                 Adicionar(Tipo.Folha, folha, 9, -63);
                 Adicionar(Tipo.Passaro, ave, 4, -70);
+                if (ambiente != Ambiente.Grafite) Adicionar(Tipo.Sombra, nuvem, 4, -88);
                 break;
             case Ambiente.Chuva:
                 Adicionar(Tipo.Gota, pixel, 145, -60);
@@ -197,6 +200,14 @@ public class CenarioAnimado : MonoBehaviour
                 escala = new Vector2(3f + nt * 16f * p.tamanho, 0.72f);
                 cor = new Color(0.69f, 0.83f, 1f);
                 alfa = Mathf.Sin(nt * Mathf.PI) * 0.29f;
+                break;
+            case Tipo.Sombra:
+                x = Mathf.Lerp(0.08f, 0.92f, x) + 0.019f * Mathf.Sin(t * 1.3f + p.fase * 6.28f);
+                y = 0.12f + y * 0.11f;
+                escala = new Vector2(0.98f * p.tamanho, 0.32f);
+                rotacao = 4f * Mathf.Sin(t * 1.6f + p.fase * 6.28f);
+                cor = new Color(0.20f, 0.27f, 0.26f);
+                alfa = 0.16f;
                 break;
             case Tipo.Luz:
                 float janelaX = 0.43f + x * 0.23f;
