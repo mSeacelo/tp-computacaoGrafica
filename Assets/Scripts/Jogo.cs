@@ -353,7 +353,8 @@ public partial class Jogo : MonoBehaviour
                 float progresso = boss.ProgressoDespertar;
                 Preencher(new Rect(0, 0, largura, altura), new Color(0.06f, 0.08f, 0.16f,
                     Mathf.Sin(progresso * Mathf.PI) * 0.42f));
-                AvisoCombate(largura, "TCC II — O ÚLTIMO DESAFIO", "A formatura nunca esteve tão próxima.", altura);
+                if (boss.Etapa2)
+                    AvisoCombate(largura, "ACHOU QUE TINHA ACABADO?", "TCC II — A DEFESA FINAL", altura);
                 break;
 
             case EstadoJogo.Pausado:
@@ -400,8 +401,9 @@ public partial class Jogo : MonoBehaviour
 
     void DesenharAviso(float largura, float altura)
     {
-        if (boss != null && boss.MostrandoAviso)
-            AvisoCombate(largura, boss.Aviso, boss.Instrucao, altura);
+        if (boss == null || !boss.MostrandoAviso) return;
+        Preencher(new Rect(0, 0, largura, altura), new Color(0.025f, 0.033f, 0.065f, boss.PulsoEspecial * 0.14f));
+        AvisoCombate(largura, boss.Aviso, boss.Instrucao);
     }
 
     void AvisoCombate(float largura, string titulo, string mensagem, float? alturaTela = null)
@@ -598,8 +600,6 @@ public partial class Jogo : MonoBehaviour
         var barra = new Rect(r.x, r.y + alturaNome + alturaEtapa + 4f, r.width, 12);
         Barra(barra, inimigo.vida / (float)inimigo.vidaMax, inimigo.Etapa2 ?
             new Color(0.94f, 0.43f, 0.32f) : new Color(0.95f, 0.68f, 0.36f));
-        if (inimigo.FinalDaCampanha && !inimigo.Etapa2)
-            Preencher(new Rect(barra.center.x - 1, barra.y, 2, barra.height), Color.white);
     }
 
     static void Barra(Rect r, float valor, Color cor)

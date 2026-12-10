@@ -4,15 +4,18 @@ using UnityEngine;
 public class Boss : Lutador
 {
     enum EstadoAutomato { Leitura, Rejeicao, Reinicio }
+    enum Golpe { Comum, Pesado, Super }
 
-    const float DuracaoDespertar = 2.8f;
-    const int TotalPaginas = 12;
+    const float DuracaoDespertar = 3.6f;
+    const int TotalPaginas = 24;
     DadosFase dados;
     SpriteRenderer[] paginas;
-    Sprite figura;
-    float proximoAtaque, despertarAte, avisoAte;
-    int padrao;
-    EstadoAutomato estadoAutomato;
+    readonly Sprite[] poses = new Sprite[3];
+    static AudioClip campainha;
+    float proximoAtaque, despertarAte, inicioPreparo, fimPreparo;
+    int padrao, golpesDesdeSuper;
+    Golpe golpe;
+    EstadoAutomato estadoAutomato, estadoEmExecucao;
 
     public bool FinalDaCampanha => dados.desafio == Desafio.Tcc;
     public bool Etapa2 { get; private set; }
@@ -20,8 +23,9 @@ public class Boss : Lutador
     public float ProgressoDespertar => Mathf.Clamp01(1f - (despertarAte - Time.time) / DuracaoDespertar);
     public string Aviso { get; private set; }
     public string Instrucao { get; private set; }
-    public bool MostrandoAviso => !Morto && Time.time < avisoAte;
-    public string Etapa => FinalDaCampanha ? (Etapa2 ? "TCC II — Defesa" : "TCC I — Projeto de pesquisa") : dados.titulo;
+    public bool MostrandoAviso => !Morto && golpe == Golpe.Super && Time.time < fimPreparo;
+    public float PulsoEspecial => MostrandoAviso ? Mathf.Sin(Mathf.InverseLerp(inicioPreparo, fimPreparo, Time.time) * Mathf.PI) : 0f;
+    public string Etapa => Etapa2 ? "TCC II — A Defesa Final" : dados.titulo;
     protected override bool TemFraquezaElemental => false;
     protected override float MultRecuo => Etapa2 ? 0.24f : 0.46f;
     protected override float InvulAposDano => 0.12f;
@@ -35,25 +39,40 @@ public class Boss : Lutador
         vidaMax = fase.vida;
         velocidade = fase.velocidade;
         Direcao = -1;
-        figura = ObstaculoCurricular.SpriteDe(fase.sprite);
+        TrocarPoses(fase.sprite);
         Montar(null, Color.white, 9);
         Animar();
         proximoAtaque = Time.time + 3.2f;
     }
 
+    void TrocarPoses(string nomeSprite)
+    {
+        for (int i = 0; i < poses.Length; i++)
+            poses[i] = ObstaculoCurricular.SpriteDe("Redesign/" + nomeSprite + "_" + i);
+    }
+
     protected override void Animar()
     {
-        if (sr == null || figura == null) return;
-        sr.sprite = figura;
+        if (sr == null || poses[0] == null) return;
         float t = Time.time;
-        float pulso = Mathf.Sin(t * (Mathf.Abs(vel.x) > 0.2f ? 13f : 4f));
-        float esticamento = 1f + pulso * 0.025f;
-        float largura = tamanho.x * (dados.desafio == Desafio.Discreta ? 1.35f : 1.22f);
-        visual.localScale = new Vector3(largura / figura.bounds.size.x,
-            tamanho.y * esticamento / figura.bounds.size.y, 1f);
-        visual.localPosition = new Vector3(0f, Morto ? 0.55f : tamanho.y * esticamento * 0.5f, 0f);
-        float angulo = Morto ? 82f * Direcao : Mathf.Clamp(-vel.x * 2f + pulso * 1.7f, -9f, 9f);
-        visual.localRotation = Quaternion.Euler(0f, 0f, angulo);
+        float frequencia = dados.desafio == Desafio.Computacao ? 11f : Mathf.Abs(vel.x) > 0.2f ? 8f : 4f;
+        bool preparando = t < fimPreparo || Transformando && !Etapa2;
+        int quadro = Morto ? 0 : preparando ? 2 : (int)(t * frequencia) % 2;
+        if (!Morto && preparando && golpe != Golpe.Super && dados.desafio == Desafio.Computacao)
+            quadro = (int)estadoEmExecucao;
+        var sprite = poses[quadro];
+        sr.sprite = sprite;
+
+        float pulso = Mathf.Sin(t * frequencia);
+        float altura = tamanho.y * (1f + (preparando && golpe == Golpe.Pesado ? -0.038f : 0.015f * pulso));
+        float voo = dados.desafio == Desafio.Discreta ? 0.08f + pulso * 0.06f : 0f;
+        float largura = tamanho.x * 1.08f;
+        visual.localScale = new Vector3(largura / sprite.bounds.size.x, altura / sprite.bounds.size.y, 1);
+        visual.localPosition = new Vector3(0, Morto ? 0.55f : altura * 0.5f + voo, 0);
+
+        float angulo = dados.desafio == Desafio.Discreta ? pulso * 4f : -vel.x * 1.8f;
+        if (Transformando && !Etapa2) angulo += Mathf.Sin(t * 36f) * 5f;
+        visual.localRotation = Quaternion.Euler(0, 0, Morto ? 82f * Direcao : angulo);
     }
 
     protected override int ModificarDano(int dano) =>
@@ -78,7 +97,7 @@ public class Boss : Lutador
             var objeto = new GameObject("Material da pesquisa");
             objeto.transform.SetParent(transform, false);
             var renderer = objeto.AddComponent<SpriteRenderer>();
-            renderer.sprite = ObstaculoCurricular.SpriteDe(i % 4 == 0 ? "Relogio" : i % 2 == 0 ? "Livros" : "Documento");
+            renderer.sprite = ObstaculoCurricular.SpriteDe("Redesign/" + (i % 5 == 0 ? "Horario" : i % 2 == 0 ? "Livro" : "Artigo"));
             renderer.sortingOrder = 12;
             paginas[i] = renderer;
         }
@@ -92,10 +111,12 @@ public class Boss : Lutador
         if (!Etapa2 && progresso >= 0.56f)
         {
             Etapa2 = true;
-            figura = ObstaculoCurricular.SpriteDe("Banca");
+            TrocarPoses("Auditorio");
+            Musica.Tocar("Agni_Kai", 0.8f);
             tamanho = new Vector2(2.15f, 3.7f);
             velocidade = 2.65f;
-            padrao = 0;
+            padrao = golpesDesdeSuper = 0;
+            fimPreparo = 0;
             proximoAtaque = despertarAte + 0.65f;
             float limite = Lutador.LimiteArena - tamanho.x * 0.5f;
             transform.position = new Vector3(Mathf.Clamp(transform.position.x, -limite, limite), 0);
@@ -105,7 +126,7 @@ public class Boss : Lutador
         {
             var renderer = paginas[i];
             float angulo = i * Mathf.PI * 2f / paginas.Length + progresso * 6f;
-            float raio = Mathf.Lerp(4.6f, 0.18f, Mathf.SmoothStep(0f, 1f, progresso));
+            float raio = Mathf.Lerp(4.6f + (i % 3) * 0.5f, 0.18f, Mathf.SmoothStep(0f, 1f, progresso));
             renderer.transform.localPosition = new Vector3(Mathf.Cos(angulo) * raio, 1.8f + Mathf.Sin(angulo) * raio * 0.58f);
             renderer.transform.localRotation = Quaternion.Euler(0, 0, angulo * Mathf.Rad2Deg);
             renderer.transform.localScale = Vector3.one * Mathf.Lerp(0.64f, 0.23f, progresso);
@@ -128,10 +149,20 @@ public class Boss : Lutador
         float dx = jogador.transform.position.x - transform.position.x;
         Olhar(dx >= 0 ? 1 : -1);
         float distancia = Mathf.Abs(dx);
-        Mover(MostrandoAviso ? 0f : distancia > 3.3f ? Direcao : distancia < 1.55f ? -Direcao * 0.6f : 0f);
+        float movimento = distancia > 3.3f ? Direcao : distancia < 1.55f ? -Direcao * 0.6f : 0f;
+        Mover(MostrandoAviso ? 0f : movimento);
         if (!PodeAtacar || Time.time < proximoAtaque) return;
 
         float alvo = jogador.transform.position.x;
+        if ((!FinalDaCampanha || Etapa2) && golpesDesdeSuper >= (Etapa2 ? 4 : 6))
+        {
+            Superataque(alvo);
+            golpesDesdeSuper = 0;
+            proximoAtaque = Time.time + 3.65f;
+            return;
+        }
+
+        Preparar(Golpe.Comum, 0.67f);
         switch (dados.desafio)
         {
             case Desafio.Algoritmos: Algoritmos(alvo); break;
@@ -141,37 +172,63 @@ public class Boss : Lutador
             case Desafio.Tcc: Tcc(alvo); break;
         }
         padrao++;
+        golpesDesdeSuper++;
         proximoAtaque = Time.time + (Etapa2 ? 2.32f : dados.intervalo);
     }
 
-    void Anunciar(string nomeGolpe, string instrucao, float duracao = 1.65f)
+    void Preparar(Golpe tipo, float duracao)
     {
+        golpe = tipo;
+        inicioPreparo = Time.time;
+        fimPreparo = inicioPreparo + duracao;
+    }
+
+    void AnunciarSuper(string nomeGolpe, string instrucao)
+    {
+        Preparar(Golpe.Super, 1.48f);
         Aviso = nomeGolpe;
         Instrucao = instrucao;
-        avisoAte = Time.time + duracao;
         Mover(0);
+        Jogo.Inst.TremerArena(1.35f, 0.055f);
+        if (campainha == null)
+        {
+            const int taxa = 22050;
+            const float duracao = 0.36f;
+            var onda = new float[(int)(taxa * duracao)];
+            for (int i = 0; i < onda.Length; i++)
+            {
+                float t = i / (float)taxa;
+                float frequencia = t < 0.17f ? 330f : 495f;
+                float envelope = Mathf.Min(t * 65f, 1f) * Mathf.Pow(1f - t / duracao, 1.7f);
+                onda[i] = Mathf.Sin(t * frequencia * Mathf.PI * 2f) * envelope * 0.34f;
+            }
+            campainha = AudioClip.Create("Sinal de superataque", onda.Length, 1, taxa, false);
+            campainha.SetData(onda, 0);
+        }
+        var camera = Camera.main;
+        if (camera != null) AudioSource.PlayClipAtPoint(campainha, camera.transform.position, 0.55f);
     }
 
     float Fixar(float x, float largura) => Mathf.Clamp(x, -LimiteArena + largura * 0.5f, LimiteArena - largura * 0.5f);
 
     void Bloco(string sprite, float x, float largura, float altura, float aviso, float duracao,
-        int dano, int resistencia = 0, bool barreira = false)
+        int dano, int resistencia = 0, bool barreira = false, float fracaoLargura = 1f)
     {
-        ObstaculoCurricular.Criar(this, sprite, new Vector2(Fixar(x, largura), altura * 0.5f),
-            new Vector2(largura, altura), Vector2.zero, aviso, duracao, dano, resistencia, barreira);
+        ObstaculoCurricular.Criar(this, "Redesign/" + sprite, new Vector2(Fixar(x, largura), altura * 0.5f),
+            new Vector2(largura, altura), Vector2.zero, aviso, duracao, dano, resistencia, barreira, fracaoLargura);
     }
 
     void Disparo(string sprite, float x, float altura, float largura, float velocidadeX, float aviso, int dano,
         int resistencia = 0)
     {
-        ObstaculoCurricular.Criar(this, sprite, new Vector2(Fixar(x, largura), altura),
+        ObstaculoCurricular.Criar(this, "Redesign/" + sprite, new Vector2(Fixar(x, largura), altura),
             new Vector2(largura, 0.62f), new Vector2(velocidadeX, 0), aviso, (LimiteArena * 2f + 0.8f) / Mathf.Abs(velocidadeX),
             dano, resistencia);
     }
 
     void Queda(string sprite, float x, float aviso, int dano)
     {
-        ObstaculoCurricular.Criar(this, sprite, new Vector2(Fixar(x, 0.86f), 4.65f),
+        ObstaculoCurricular.Criar(this, "Redesign/" + sprite, new Vector2(Fixar(x, 0.86f), 4.65f),
             new Vector2(0.86f, 0.88f), Vector2.down * 8f, aviso, 0.92f, dano);
     }
 
@@ -179,18 +236,17 @@ public class Boss : Lutador
     {
         switch (padrao % 3)
         {
-            case 0:
-                Anunciar("Erro de Compilação", "Pule o bloco de código ou intercepte com um ataque.");
-                Disparo("Codigo", transform.position.x, 0.48f, 0.78f, Direcao * 5.2f, 0.72f, 8, 12);
+            case 0: // Vetor desordenado.
+                Disparo("Vetor", transform.position.x, 0.54f, 0.88f, Direcao * 5.2f, 0.72f, 8, 12);
                 break;
-            case 1:
-                Anunciar("Loop Infinito", "Dois blocos atravessam a arena no mesmo ritmo.");
+            case 1: // Dois bugs executam o mesmo percurso.
                 for (int i = 0; i < 2; i++)
-                    Disparo("Codigo", -Direcao * LimiteArena, 0.55f, 0.72f, Direcao * 6.4f, 0.68f + i * 0.65f, 8, 12);
+                    Disparo("Bug", -Direcao * LimiteArena, 0.35f, 0.72f,
+                        Direcao * 6.4f, 0.68f + i * 0.65f, 8, 12);
                 break;
-            default:
-                Anunciar("Estouro de Memória", "Destrua a pilha ou pule por cima.");
-                Bloco("Codigo", (alvo + transform.position.x) * 0.5f, 0.95f, 0.86f, 0.8f, 2f, 7, 14, true);
+            default: // Segmentation Fault.
+                Preparar(Golpe.Pesado, 0.83f);
+                Bloco("Falha", (alvo + transform.position.x) * 0.5f, 0.95f, 0.86f, 0.83f, 2f, 7, 14, true);
                 break;
         }
     }
@@ -201,43 +257,41 @@ public class Boss : Lutador
         switch (padrao % 3)
         {
             case 0:
-                Anunciar("Interseção de Conjuntos", "Afaste-se dos dois domínios marcados.");
-                for (int i = -1; i <= 1; i += 2)
-                    Bloco("Grafo", centro + i * 0.68f, 1.7f, 1.35f, 0.95f, 0.62f, 9);
+                Preparar(Golpe.Pesado, 0.95f);
+                // A região preenchida no sprite é a área de interseção.
+                Bloco("Intersecao", centro, 2.75f, 1.27f, 0.95f, 0.62f, 10, fracaoLargura: 0.40f);
                 break;
             case 1:
-                Anunciar("Negação Lógica", "As colunas mudam de posição após o primeiro aviso.");
-                Bloco("Grafo", centro - 1.25f, 1.2f, 1.15f, 0.65f, 0.55f, 10);
-                Bloco("Grafo", centro + 1.25f, 1.2f, 1.15f, 1.32f, 0.62f, 10);
+                Bloco("Negacao", centro - 1.25f, 1.2f, 1.15f, 0.65f, 0.55f, 10);
+                Bloco("Negacao", centro + 1.25f, 1.2f, 1.15f, 1.32f, 0.62f, 10);
                 break;
             default:
-                Anunciar("Grafo Conectado", "Pule as barreiras ou quebre os vértices.");
+                Preparar(Golpe.Pesado, 0.85f);
                 for (int i = -1; i <= 1; i += 2)
-                    Bloco("Grafo", centro + i * 1.5f, 0.95f, 0.95f, 0.85f, 2.1f, 8, 13, true);
+                    Bloco("Vertice", centro + i * 1.5f, 0.95f, 0.95f, 0.85f, 2.1f, 8, 13, true);
                 break;
         }
     }
 
-    // Cada saída é determinada pelo estado atual, com retorno explícito ao estado inicial.
+    // Cada ciclo sai de Leitura, passa por Rejeição e Reinício e retorna a Leitura.
     void Automato(float alvo)
     {
-        switch (estadoAutomato)
+        estadoEmExecucao = estadoAutomato;
+        switch (estadoEmExecucao)
         {
             case EstadoAutomato.Leitura:
-                Anunciar("Leitura — Fita de Turing", "Atravesse a fita horizontal com um pulo.");
-                Disparo("Fita", -Direcao * LimiteArena, 0.48f, 1.24f, Direcao * 7.2f, 0.7f, 11);
+                Disparo("FitaNova", -Direcao * LimiteArena, 0.48f, 1.24f, Direcao * 7.2f, 0.7f, 11);
                 estadoAutomato = EstadoAutomato.Rejeicao;
                 break;
             case EstadoAutomato.Rejeicao:
-                Anunciar("Estado de Rejeição", "Saia da região marcada antes que a fita caia.");
-                Queda("Fita", alvo, 0.72f, 13);
-                Queda("Fita", alvo + Direcao * 1.3f, 0.94f, 10);
+                Preparar(Golpe.Pesado, 0.88f);
+                Queda("Rejeicao", alvo, 0.72f, 13);
+                Queda("Rejeicao", alvo + Direcao * 1.3f, 0.94f, 10);
                 estadoAutomato = EstadoAutomato.Reinicio;
                 break;
             case EstadoAutomato.Reinicio:
-                Anunciar("Reinício — Expressão Regular", "A sequência repete um bloco baixo e um alto.");
-                Disparo("Fita", transform.position.x, 0.49f, 0.85f, Direcao * 7f, 0.72f, 10);
-                Disparo("Fita", transform.position.x, 2.35f, 0.85f, Direcao * 7f, 1.16f, 12);
+                Disparo("Binario", transform.position.x, 0.49f, 0.85f, Direcao * 7f, 0.72f, 10);
+                Disparo("Binario", transform.position.x, 2.35f, 0.85f, Direcao * 7f, 1.16f, 12);
                 estadoAutomato = EstadoAutomato.Leitura;
                 break;
         }
@@ -248,20 +302,18 @@ public class Boss : Lutador
         switch (padrao % 3)
         {
             case 0:
-                Anunciar("Acúmulo de Tarefas", "Desloque-se pelas lacunas entre os documentos.");
                 float centro = Mathf.Clamp(alvo, -LimiteArena + 1.9f, LimiteArena - 1.9f);
                 for (int i = -1; i <= 1; i++)
-                    Queda("Documento", centro + 1.42f * i, 0.64f + (i + 1) * 0.22f, 12);
+                    Queda(i == 0 ? "Alerta" : "Pasta", centro + 1.42f * i, 0.64f + (i + 1) * 0.22f, 12);
                 break;
-            case 1:
-                Anunciar("Reunião Inesperada", "A pilha de relatórios bloqueia a passagem no chão.");
-                Bloco("Documento", (alvo + transform.position.x) * 0.5f, 1.12f, 1.05f, 0.72f, 2.1f, 10, 16, true);
-                Queda("Relogio", alvo, 0.95f, 11);
+            case 1: // Reunião que poderia ser um e-mail.
+                Preparar(Golpe.Pesado, 0.76f);
+                Bloco("Relatorio", (alvo + transform.position.x) * 0.5f, 1.12f, 1.05f, 0.76f, 2.1f, 10, 16, true);
+                Disparo("Email", transform.position.x, 2.35f, 0.9f, Direcao * 6.2f, 0.95f, 11);
                 break;
             default:
-                Anunciar("Prazo Apertado", "Salte o relógio e freie antes da próxima marcação.");
-                Disparo("Relogio", transform.position.x, 0.6f, 0.85f, Direcao * 8.8f, 0.6f, 13);
-                Queda("Documento", alvo + Direcao * 1.55f, 1.1f, 11);
+                Disparo("Horario", transform.position.x, 0.6f, 0.78f, Direcao * 8.8f, 0.6f, 13);
+                Queda("Pasta", alvo + Direcao * 1.55f, 1.1f, 11);
                 break;
         }
     }
@@ -276,19 +328,17 @@ public class Boss : Lutador
         switch (padrao % 3)
         {
             case 0:
-                Anunciar("Revisão Bibliográfica", "Livros se aproximam pelo chão e pelo alto.");
-                Disparo("Livros", transform.position.x, 0.55f, 1.05f, Direcao * 6f, 0.75f, 11, 13);
-                Disparo("Documento", transform.position.x, 2.4f, 0.82f, Direcao * 6.6f, 1.24f, 12);
+                Disparo("Livro", transform.position.x, 0.55f, 1.05f, Direcao * 6f, 0.75f, 11, 13);
+                Disparo("Artigo", transform.position.x, 2.4f, 0.82f, Direcao * 6.6f, 1.24f, 12);
                 break;
-            case 1:
-                Anunciar("Referencial Teórico", "Quebre as pilhas de livros ou pule por cima.");
-                Bloco("Livros", alvo - 1.05f, 0.95f, 0.96f, 0.85f, 1.95f, 10, 16, true);
-                Bloco("Livros", alvo + 1.05f, 0.95f, 0.96f, 0.85f, 1.95f, 10, 16, true);
+            case 1: // Normas da ABNT.
+                Preparar(Golpe.Pesado, 0.85f);
+                Bloco("Regua", alvo - 1.05f, 1.15f, 0.88f, 0.85f, 1.95f, 10, 16, true);
+                Bloco("Regua", alvo + 1.05f, 1.15f, 0.88f, 0.85f, 1.95f, 10, 16, true);
                 break;
             default:
-                Anunciar("Correções do Orientador", "Afaste-se das marcações dos artigos.");
-                Queda("Documento", alvo, 0.75f, 11);
-                Queda("Documento", alvo + Direcao * 1.5f, 1.08f, 11);
+                Queda("Revisao", alvo, 0.75f, 11);
+                Queda("Revisao", alvo + Direcao * 1.5f, 1.08f, 11);
                 break;
         }
     }
@@ -298,25 +348,60 @@ public class Boss : Lutador
         switch (padrao % 4)
         {
             case 0:
-                Anunciar("Correções da Banca", "Mantenha-se em movimento enquanto as páginas caem.");
                 for (int i = 0; i < 3; i++)
-                    Queda("Documento", alvo + Mathf.Sign(transform.position.x - alvo) * i * 1.35f,
-                        0.64f + i * 0.24f, 13);
+                    Queda("Revisao", alvo + Mathf.Sign(transform.position.x - alvo) * i * 1.35f,
+                        0.68f + i * 0.24f, 13);
                 break;
             case 1:
-                Anunciar("Prazo Final", "Os relógios avançam em ondas a partir da borda.");
                 for (int i = 0; i < 3; i++)
-                    Disparo("Relogio", -Direcao * LimiteArena, 0.53f, 0.85f, Direcao * 8.6f, 0.66f + i * 0.42f, 13);
+                    Disparo("Horario", -Direcao * LimiteArena, 0.53f, 0.7f, Direcao * 8.6f, 0.66f + i * 0.42f, 12);
                 break;
             case 2:
-                Anunciar("Defesa Final", "Saia da faixa larga antes da apresentação.", 2.2f);
-                Bloco("Livros", alvo, 3.2f, 2.0f, 1.42f, 0.56f, 21);
+                Preparar(Golpe.Pesado, 1.18f);
+                Bloco("Slide", alvo, 2.7f, 1.6f, 1.18f, 0.56f, 16);
                 break;
             default:
-                Anunciar("Última Revisão", "Destrua a pilha ou pule e desvie das páginas.");
-                Bloco("Livros", (alvo + transform.position.x) * 0.5f, 1.05f, 1f, 0.68f, 1.82f, 10, 15, true);
-                Queda("Documento", alvo, 0.92f, 13);
-                Disparo("Livros", transform.position.x, 2.37f, 1.14f, Direcao * 7.7f, 1.20f, 13);
+                Preparar(Golpe.Pesado, 0.76f);
+                Bloco("Regua", (alvo + transform.position.x) * 0.5f, 1.12f, 0.9f, 0.76f, 1.7f, 10, 15, true);
+                Queda("Artigo", alvo, 1.04f, 12);
+                break;
+        }
+    }
+
+    void Superataque(float alvo)
+    {
+        float centro = Mathf.Clamp(alvo, -LimiteArena + 2.2f, LimiteArena - 2.2f);
+        switch (dados.desafio)
+        {
+            case Desafio.Algoritmos:
+                AnunciarSuper("STACK OVERFLOW", "Pule as baterias que transbordam ou destrua a pilha.");
+                Bloco("PilhaEletronica", centro, 1.22f, 1.05f, 1.38f, 1.38f, 10, 15, true);
+                for (int lado = -1; lado <= 1; lado += 2)
+                    Disparo("Bateria", centro, 0.58f, 0.58f, lado * 5.5f, 1.79f, 9);
+                break;
+            case Desafio.Discreta:
+                AnunciarSuper("DEMONSTRE POR INDUÇÃO", "O próximo vértice aparece ao lado do anterior.");
+                for (int i = 0; i < 4; i++)
+                    Bloco("Vertice", centro + (i - 1.5f) * Direcao * 1.35f, 1f, 0.72f + 0.15f * i,
+                        1.32f + i * 0.33f, 0.68f, 10);
+                break;
+            case Desafio.Computacao:
+                AnunciarSuper("PROBLEMA DA PARADA", "Três ondas alternam fita baixa e símbolo alto.");
+                for (int i = 0; i < 3; i++)
+                    Disparo(i == 1 ? "Binario" : "FitaNova", -Direcao * LimiteArena, i == 1 ? 2.35f : 0.51f,
+                        i == 1 ? 0.9f : 1.18f, Direcao * 7.3f, 1.38f + i * 0.53f, 11);
+                break;
+            case Desafio.Estagio:
+                AnunciarSuper("SEXTA-FEIRA ÀS 17H59", "Saia das marcações e pule a última demanda.");
+                Queda("Alerta", centro, 1.3f, 12);
+                Queda("Pasta", centro + 1.55f * Direcao, 1.66f, 12);
+                Disparo("Horario", -Direcao * LimiteArena, 0.6f, 0.75f, Direcao * 7.2f, 1.9f, 12);
+                break;
+            case Desafio.Tcc:
+                AnunciarSuper("A BANCA EXAMINADORA", "Saia da projeção e desvie das correções marcadas.");
+                Bloco("Slide", centro, 2.8f, 1.82f, 1.45f, 0.62f, 18);
+                Queda("Revisao", centro - 1.8f, 1.64f, 11);
+                Queda("Revisao", centro + 1.8f, 2.02f, 11);
                 break;
         }
     }

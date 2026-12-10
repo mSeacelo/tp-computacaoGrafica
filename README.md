@@ -32,12 +32,12 @@ O menu usa a ilustração da entrada do ICEA. Os fundos mantêm as composições
 
 | Disciplina | Chefe | Padrões e obstáculos |
 | --- | --- | --- |
-| AEDS I | Guardião dos Algoritmos | Blocos de código disparados e pilhas baixas que podem ser saltadas ou destruídas |
-| Matemática Discreta | Mestre da Lógica | Regiões sobrepostas, colunas alternadas e barreiras de grafos |
-| FTC | O Autômato | Máquina de estados Leitura → Rejeição → Reinício, com fita horizontal, quedas e disparos alternados |
-| Estágio Obrigatório | Senhor dos Prazos | Documentos em queda, relógios em movimento e relatórios que bloqueiam a passagem |
-| TCC I e TCC II | O Desafio Final da Graduação | Livros e artigos na proposta, seguidos de correções da banca, relógios em ondas e uma faixa de ataque ampla na defesa |
+| AEDS I | Guardião dos Algoritmos | Terminal ambulante, vetores fora de ordem, bugs eletrônicos e blocos que podem ser destruídos |
+| Matemática Discreta | Mestre da Lógica | Poliedro articulado, interseções, negações alternadas e vértices que formam barreiras |
+| FTC | O Autômato | Esteira com símbolos binários e um ciclo de leitura, rejeição e reinício |
+| Estágio Obrigatório | Senhor dos Prazos | Papelada de quatro braços, pastas, e-mails, relatórios e relógios |
+| Trabalho de Conclusão de Curso | O Desafio Final da Graduação | Criatura de livros e artigos, réguas da ABNT e correções em vermelho |
 
-Os avisos mostram onde os obstáculos vão aparecer. As marcações douradas identificam obstáculos destrutíveis. Blocos e pilhas baixos bloqueiam a passagem no chão, mas permitem saltos. Ataques em área e projéteis dos protagonistas interagem com obstáculos destrutíveis.
+Observe a pose do chefe, a trajetória dos objetos e as marcações no piso. Marcas douradas identificam obstáculos destrutíveis. Pilhas e blocos baixos bloqueiam a passagem no chão, mas permitem saltos. Golpes em área e projéteis dos protagonistas podem destruir esses obstáculos. As ondas mais raras têm aviso próprio e um sinal sonoro de preparação.
 
-A transformação do TCC ocorre no mesmo chefe aos 50% de vida. O golpe que inicia a transição deixa o chefe na metade da barra, mesmo que causasse dano excedente. A luta retoma dessa vida, com um corpo maior e novos padrões. O limite de tempo local existente de cada combate é mantido. No TCC, a comparação de vida por tempo só pode dar vitória ao jogador depois da transição para o TCC II.
+Os sprites em `Assets/Resources/Academico/Redesign/` foram desenhados diretamente em pixels. Os quadros dos chefes alternam expressões e partes mecânicas. As artes dos ataques foram recortadas até seus limites visuais para alinhar tamanho e colisão no jogo.
