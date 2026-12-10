@@ -66,7 +66,7 @@ public partial class Jogo : MonoBehaviour
     }
 
     /// Ajusta a câmera e monta o cenário animado.
-    void MostrarFundo(Elemento tema, bool vaatu = false, string fundo = null)
+    void MostrarFundo(Ambiente ambiente, string fundo)
     {
         if (cenario != null) Destroy(cenario.gameObject);
         bool ultima = estado != EstadoJogo.Menu && fase == Fases.Lista.Length - 1;
@@ -75,7 +75,7 @@ public partial class Jogo : MonoBehaviour
         cam.transform.position = new Vector3(0, 2.5f, -10f);
         intensidadeTremor = 0;
         tremorAte = 0;
-        cenario = CenarioAnimado.Criar(tema, cam, vaatu, fundo);
+        cenario = CenarioAnimado.Criar(ambiente, cam, fundo);
         cenario.transform.SetParent(transform, true);
         float meiaLargura = cam.orthographicSize * cam.aspect;
         Lutador.LimiteArena = Mathf.Min(7.4f, meiaLargura - 0.3f);
@@ -91,7 +91,7 @@ public partial class Jogo : MonoBehaviour
         estado = EstadoJogo.Menu;
         Musica.Abafar(false);
         Musica.Tocar("Menu");
-        MostrarFundo(Elemento.Fogo);
+        MostrarFundo(Ambiente.Menu, "Entrada");
     }
 
     void LimparFase()
@@ -123,7 +123,7 @@ public partial class Jogo : MonoBehaviour
         Time.timeScale = 1f;
         fase = i;
         var dados = Fases.Lista[i];
-        MostrarFundo(dados.elemento, dados.cenarioVaatu, dados.fundo);
+        MostrarFundo(dados.ambiente, dados.fundo);
         TocarMusicaDaFase(dados);
         raiz = new GameObject("Fase" + (i + 1));
 
@@ -191,7 +191,7 @@ public partial class Jogo : MonoBehaviour
             cam.transform.position = new Vector3(0, 2.5f, -10f);
             if (cenario != null) Destroy(cenario.gameObject);
             var dados = Fases.Lista[fase];
-            cenario = CenarioAnimado.Criar(dados.elemento, cam, dados.cenarioVaatu, dados.fundo);
+            cenario = CenarioAnimado.Criar(dados.ambiente, cam, dados.fundo);
             cenario.transform.SetParent(transform, true);
         }
         Vector2 centroCamera = new Vector2(0f, 2.5f);

@@ -22,6 +22,7 @@ public partial class Jogo
         LimparFase();
         Time.timeScale = 1f;
         Mudar(EstadoJogo.VersusPreparacao);
+        MostrarFundo(Ambiente.Menu, "Entrada");
         Musica.Tocar("Menu");
     }
 
@@ -40,7 +41,7 @@ public partial class Jogo
         aspectoArena = cam.aspect;
         cam.orthographicSize = Mathf.Max(4.5f, BordaCameraVersus / aspectoArena);
         cam.transform.position = new Vector3(0f, 2.5f, -10f);
-        cenario = CenarioAnimado.Criar(arena.elemento, cam, arena.cenarioVaatu, arena.fundo);
+        cenario = CenarioAnimado.Criar(arena.ambiente, cam, arena.fundo);
         cenario.transform.SetParent(transform, true);
         Lutador.LimiteArena = LimiteVersus;
     }

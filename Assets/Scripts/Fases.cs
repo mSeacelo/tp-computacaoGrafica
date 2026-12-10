@@ -8,7 +8,7 @@ public class DadosFase
     public int vida;
     public Vector2 porte = new Vector2(0.8f, 2.15f);
     public bool espiritual;
-    public bool cenarioVaatu;   // ativa os efeitos do espírito das trevas
+    public Ambiente ambiente;
 
     // Trilha sonora: nome do arquivo em Assets/Resources/Musicas/ (sem a extensão).
     public string musica;
@@ -29,28 +29,28 @@ public static class Fases
 {
     public static readonly DadosFase[] Lista =
     {
-        new DadosFase { titulo = "Chegada ao ICEA", fundo = "Entrada", boss = "Yuri", elemento = Elemento.Ar, musica = "Nacao_Ar",
+        new DadosFase { titulo = "Chegada ao ICEA", fundo = "Entrada", ambiente = Ambiente.Manha, boss = "Yuri", elemento = Elemento.Ar, musica = "Nacao_Ar",
             vida = 140, velocidade = 3.4f, intervalo = 1.9f, chanceEspecial = 0.25f, multiplicadorDano = 1f },
 
         // Gêmeas do Fogo: a Duda só aparece quando a Clara fica com metade da vida.
-        new DadosFase { titulo = "Primeiros Períodos", fundo = "FachadaEnvidracada", boss = "Clara", elemento = Elemento.Fogo, musica = "Agni_Kai",
+        new DadosFase { titulo = "Primeiros Períodos", fundo = "FachadaEnvidracada", ambiente = Ambiente.Tarde, boss = "Clara", elemento = Elemento.Fogo, musica = "Agni_Kai",
             vida = 150, porte = new Vector2(0.8f, 2.10f), velocidade = 3.5f, intervalo = 1.8f, chanceEspecial = 0.28f, multiplicadorDano = 1.05f,
             parceira = "Duda", vidaParceira = 110, intervaloParceira = 2.3f },
 
-        new DadosFase { titulo = "Sobrevivendo às Disciplinas", fundo = "AreaConvivencia", boss = "Everton", elemento = Elemento.Terra, musica = "Nacao_Terra",
+        new DadosFase { titulo = "Sobrevivendo às Disciplinas", fundo = "AreaConvivencia", ambiente = Ambiente.Entardecer, boss = "Everton", elemento = Elemento.Terra, musica = "Nacao_Terra",
             vida = 180, porte = new Vector2(1.16f, 2.55f), velocidade = 3.0f, intervalo = 1.7f, chanceEspecial = 0.30f, multiplicadorDano = 1.1f },
 
-        new DadosFase { titulo = "Reta Final do Curso", fundo = "Fachada", boss = "Emerson", elemento = Elemento.Agua, musica = "Nacao_Agua",
+        new DadosFase { titulo = "Reta Final do Curso", fundo = "Fachada", ambiente = Ambiente.Chuva, boss = "Emerson", elemento = Elemento.Agua, musica = "Nacao_Agua",
             vida = 210, porte = new Vector2(0.78f, 2.55f), velocidade = 5.2f, intervalo = 1.5f, chanceEspecial = 0.35f, multiplicadorDano = 1.15f },
 
-        new DadosFase { titulo = "Caminho para a Formatura", fundo = "CaminhoBlocos", boss = "Hallison", elemento = Elemento.Fogo,
+        new DadosFase { titulo = "Caminho para a Formatura", fundo = "CaminhoBlocos", ambiente = Ambiente.Noite, boss = "Hallison", elemento = Elemento.Fogo,
             musica = "Nacao_Fogo", musicaDespertar = "Vaatu",
-            vida = 240, espiritual = true, cenarioVaatu = true, porte = new Vector2(0.83f, 2.62f), velocidade = 3.6f, intervalo = 1.3f, chanceEspecial = 0.40f, multiplicadorDano = 1.2f },
+            vida = 240, espiritual = true, porte = new Vector2(0.83f, 2.62f), velocidade = 3.6f, intervalo = 1.3f, chanceEspecial = 0.40f, multiplicadorDano = 1.2f },
     };
 
     static readonly DadosFase Grafite = new DadosFase
     {
-        titulo = "Grafite do ICEA", fundo = "Grafite", elemento = Elemento.Ar, musica = "Menu"
+        titulo = "Grafite do ICEA", fundo = "Grafite", ambiente = Ambiente.Grafite, elemento = Elemento.Ar, musica = "Menu"
     };
 
     public static int TotalArenasVersus => Lista.Length + 1;
