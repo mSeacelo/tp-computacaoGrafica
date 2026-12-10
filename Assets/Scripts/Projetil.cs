@@ -16,6 +16,7 @@ public class Projetil : MonoBehaviour
     Sprite[] quadros; AnimacaoQuadros anim; SpriteRenderer sr;
     float percorreu;
     const int QuadrosViagem = 5;
+    readonly HashSet<ObstaculoCurricular> obstaculosAtingidos = new HashSet<ObstaculoCurricular>();
     readonly HashSet<Lutador> atingidos = new HashSet<Lutador>();
 
     public static Projetil Criar(DadosAtaque d, Elemento e, Lutador dono, Vector2 pos, int dir)
@@ -49,6 +50,16 @@ public class Projetil : MonoBehaviour
         percorreu += passo;
 
         Vector2 c = transform.position;
+        if (dono is Jogador && ObstaculoCurricular.Ativos.Count > 0)
+        {
+            var percurso = new Bounds(new Vector2((anterior + c.x) * 0.5f, c.y),
+                new Vector2(Mathf.Abs(c.x - anterior) + d.raio * 2f, d.raio * 2f));
+            if (ObstaculoCurricular.Golpear(percurso, d.dano, dono, !d.atravessa, obstaculosAtingidos) && !d.atravessa)
+            {
+                Explodir();
+                return;
+            }
+        }
         foreach (var l in Lutador.Todos.ToArray())
         {
             if (l.time == Time_ || l.Morto || atingidos.Contains(l)) continue;

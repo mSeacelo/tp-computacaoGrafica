@@ -83,7 +83,7 @@ public class Jogador : Lutador
         int x = (direita ? 1 : 0) - (esquerda ? 1 : 0);
         Mover(x);
 
-        Lutador alvo = historia ? Jogo.Inst.BossMaisPerto(transform.position.x) : AdversarioLocal;
+        Lutador alvo = historia ? Jogo.Inst.boss : AdversarioLocal;
         if (x != 0) Olhar(x);
         else if (alvo != null && !alvo.Morto) Olhar(alvo.transform.position.x >= transform.position.x ? 1 : -1);
 

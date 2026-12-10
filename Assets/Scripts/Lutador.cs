@@ -59,6 +59,7 @@ public class Lutador : MonoBehaviour
     Sprite[] animAtual; string nomeAnim; float animT;
     static readonly Dictionary<string, Sprite[]> cache = new Dictionary<string, Sprite[]>();
 
+    protected virtual bool TemFraquezaElemental => !usa4Elementos;
     protected virtual bool ResisteRecuo { get { return false; } }
     protected virtual float MultRecuo { get { return 1f; } }
     protected virtual float DuracaoCongelamento => time == 0 ? 0.2f : 0.4f;
@@ -77,8 +78,11 @@ public class Lutador : MonoBehaviour
         sr = v.AddComponent<SpriteRenderer>();
         sr.sortingOrder = ordem;
         vida = vidaMax;
-        TrocarAnim("Idle");
-        if (animAtual.Length > 0) sr.sprite = animAtual[0];
+        if (skin != null)
+        {
+            TrocarAnim("Idle");
+            if (animAtual.Length > 0) sr.sprite = animAtual[0];
+        }
     }
 
     void OnEnable() { Todos.Add(this); }
@@ -113,6 +117,8 @@ public class Lutador : MonoBehaviour
         else NoChao = false;
         float lim = LimiteArena - tamanho.x * 0.5f;
         p.x = Mathf.Clamp(p.x, -lim, lim);
+        if (this is Jogador jogador && ObstaculoCurricular.Ativos.Count > 0)
+            p.x = ObstaculoCurricular.LimitarPassagem(jogador, transform.position, p);
         transform.position = p;
     }
 
@@ -241,7 +247,7 @@ public class Lutador : MonoBehaviour
     public virtual bool ReceberDano(int dano, Elemento e, Vector2 forca, Lutador atacante)
     {
         if (Morto || Time.time < invulneravelAte) return false;
-        if (!usa4Elementos && e == Elementos.Oposto(elemento)) dano *= 2;   // fraqueza do boss
+        if (TemFraquezaElemental && e == Elementos.Oposto(elemento)) dano *= 2;   // fraqueza do boss
         dano = Mathf.Max(1, ModificarDano(dano));
 
         vida = Mathf.Max(0, vida - dano);
@@ -279,7 +285,7 @@ public class Lutador : MonoBehaviour
         nomeAnim = n; animAtual = q; animT = 0f;
     }
 
-    void Animar()
+    protected virtual void Animar()
     {
         if (sr == null) return;
         string a = !NoChao ? "Run" : Mathf.Abs(vel.x) > 0.1f && !Atordoado ? "Walk" : "Idle";

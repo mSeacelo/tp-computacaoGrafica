@@ -13,6 +13,7 @@ public class AtaqueArea : MonoBehaviour
     AnimacaoQuadros anim;
     float baseY;
     int dir;
+    readonly HashSet<ObstaculoCurricular> obstaculosAtingidos = new HashSet<ObstaculoCurricular>();
     readonly HashSet<Lutador> atingidos = new HashSet<Lutador>();
 
     public static AtaqueArea Criar(DadosAtaque d, Elemento e, Lutador dono, Vector2 origem, int dir)
@@ -60,6 +61,7 @@ public class AtaqueArea : MonoBehaviour
         }
         if (anim.Atual < (d.pesado ? 2 : 1) || anim.Atual > 6) return;
         Bounds b = Caixa();
+        ObstaculoCurricular.Golpear(b, d.dano, dono, false, obstaculosAtingidos);
         foreach (var l in Lutador.Todos.ToArray())
         {
             if (l.time == time || l.Morto || atingidos.Contains(l)) continue;

@@ -14,7 +14,6 @@ public partial class Jogo : MonoBehaviour
     public int fase;
     public Jogador jogador;
     public Boss boss;
-    public Boss parceira;               // segunda boss das fases duplas (Duda), entra no meio da luta
     public float tempoLuta = 99f;
 
     const float TEMPO_LUTA = 99f;
@@ -69,8 +68,7 @@ public partial class Jogo : MonoBehaviour
     void MostrarFundo(Ambiente ambiente, string fundo)
     {
         if (cenario != null) Destroy(cenario.gameObject);
-        bool ultima = estado != EstadoJogo.Menu && fase == Fases.Lista.Length - 1;
-        cam.orthographicSize = ultima ? Mathf.Max(4.5f, 4.8f / cam.aspect) : 4.5f;
+        cam.orthographicSize = Mathf.Max(4.5f, 4.8f / cam.aspect);
         aspectoArena = cam.aspect;
         cam.transform.position = new Vector3(0, 2.5f, -10f);
         intensidadeTremor = 0;
@@ -98,22 +96,23 @@ public partial class Jogo : MonoBehaviour
     {
         if (raiz != null)
         {
-            if (versus != null) raiz.SetActive(false);
+            raiz.SetActive(false);
             Destroy(raiz);
         }
         LimparEfeitosDeCombate();
-        jogador = null; jogador2 = null; boss = null; parceira = null;
+        jogador = null; jogador2 = null; boss = null;
     }
 
     void LimparEfeitosDeCombate()
     {
         foreach (var p in Projetil.Ativos.ToArray()) if (p) RemoverEfeito(p.gameObject);
         foreach (var a in AtaqueArea.Ativas.ToArray()) if (a) RemoverEfeito(a.gameObject);
+        foreach (var o in ObstaculoCurricular.Ativos.ToArray()) if (o) o.Remover();
     }
 
     void RemoverEfeito(GameObject objeto)
     {
-        if (versus != null) objeto.SetActive(false);
+        objeto.SetActive(false);
         Destroy(objeto);
     }
 
@@ -133,11 +132,11 @@ public partial class Jogo : MonoBehaviour
         jogador = gj.AddComponent<Jogador>();
         jogador.Iniciar(personagem);
 
-        var gb = new GameObject("Boss_" + Fases.Lista[i].boss);
+        var gb = new GameObject(dados.boss);
         gb.transform.SetParent(raiz.transform, false);
         gb.transform.position = new Vector3(4f, 0f, 0f);
         boss = gb.AddComponent<Boss>();
-        boss.Iniciar(Fases.Lista[i]);
+        boss.Iniciar(dados);
 
         tempoLuta = TEMPO_LUTA;
         venceuPorTempo = false;
@@ -152,27 +151,17 @@ public partial class Jogo : MonoBehaviour
         if (e == EstadoJogo.Final) Musica.Tocar("Menu", 2f);
     }
 
-    // Música da fase. Se a da forma humana não existir, já começa com a do despertar.
-    static void TocarMusicaDaFase(DadosFase f)
-    {
-        string nome = f.musica;
-        bool temDespertar = !string.IsNullOrEmpty(f.musicaDespertar);
-        if (temDespertar && (string.IsNullOrEmpty(nome) || Resources.Load<AudioClip>("Musicas/" + nome) == null))
-            nome = f.musicaDespertar;
-        Musica.Tocar(nome);
-    }
-    float NoEstado { get { return Time.unscaledTime - desde; } }
+    static void TocarMusicaDaFase(DadosFase fase) => Musica.Tocar(fase.musica);
 
-    public void IniciarDespertar()
+    float NoEstado => Time.unscaledTime - desde;
+
+    public void IniciarDespertar(float duracao)
     {
         jogador.CancelarAtaque();
         jogador.vel = Vector2.zero;
-        foreach (var p in Projetil.Ativos.ToArray()) { p.gameObject.SetActive(false); Destroy(p.gameObject); }
-        foreach (var a in AtaqueArea.Ativas.ToArray()) { a.gameObject.SetActive(false); Destroy(a.gameObject); }
+        LimparEfeitosDeCombate();
         Mudar(EstadoJogo.Despertar);
-        TremerArena(3.4f, 0.13f);
-        var dadosFase = Fases.Lista[fase];
-        if (!string.IsNullOrEmpty(dadosFase.musicaDespertar)) Musica.Tocar(dadosFase.musicaDespertar, 2.5f);
+        TremerArena(duracao, 0.09f);
     }
 
     public void TremerArena(float duracao, float intensidade)
@@ -184,15 +173,10 @@ public partial class Jogo : MonoBehaviour
     void LateUpdate()
     {
         if (cam == null) return;
-        if (boss != null && boss.Espiritual && Mathf.Abs(cam.aspect - aspectoArena) > 0.01f)
+        if (boss != null && Mathf.Abs(cam.aspect - aspectoArena) > 0.01f)
         {
             aspectoArena = cam.aspect;
-            cam.orthographicSize = Mathf.Max(4.5f, (Lutador.LimiteArena + 0.5f) / aspectoArena);
-            cam.transform.position = new Vector3(0, 2.5f, -10f);
-            if (cenario != null) Destroy(cenario.gameObject);
-            var dados = Fases.Lista[fase];
-            cenario = CenarioAnimado.Criar(dados.ambiente, cam, dados.fundo);
-            cenario.transform.SetParent(transform, true);
+            cam.orthographicSize = Mathf.Max(4.5f, (Lutador.LimiteArena + 0.45f) / aspectoArena);
         }
         Vector2 centroCamera = new Vector2(0f, 2.5f);
         if (jogador2 != null)
@@ -224,21 +208,18 @@ public partial class Jogo : MonoBehaviour
             case EstadoJogo.Lutando:
                 if (Teclado.Apertou(Tecla.Esc)) { Time.timeScale = 0f; Mudar(EstadoJogo.Pausado); break; }
                 tempoLuta -= Time.deltaTime;
-                // fase dupla: a parceira entra quando a boss principal chega à metade da vida
-                if (TemParceira && parceira == null && boss.Etapa2) ChamarParceira();
-                if (BossesDerrotados) { Mudar(EstadoJogo.VitoriaFase); break; }
+                if (boss.Morto) { Mudar(EstadoJogo.VitoriaFase); break; }
                 if (jogador.Morto) { Mudar(EstadoJogo.Derrota); break; }
                 if (tempoLuta <= 0f)
                 {
                     // tempo esgotado: vence quem tiver mais vida (em %)
                     tempoLuta = 0f;
                     venceuPorTempo = true;
-                    float vidaB = boss.vida + (parceira != null ? parceira.vida : 0);
-                    float maxB = boss.vidaMax + (parceira != null ? parceira.vidaMax : 0);
-                    bool ganhou = jogador.vida / (float)jogador.vidaMax > vidaB / maxB;
+                    bool ganhou = (!boss.FinalDaCampanha || boss.Etapa2) &&
+                        jogador.vida / (float)jogador.vidaMax > boss.vida / (float)boss.vidaMax;
                     Mudar(ganhou ? EstadoJogo.VitoriaFase : EstadoJogo.Derrota);
                 }
-                Separar();
+                Separar(jogador, boss);
                 break;
 
             case EstadoJogo.Despertar:
@@ -269,52 +250,6 @@ public partial class Jogo : MonoBehaviour
                 break;
         }
     }
-
-    bool TemParceira { get { return !string.IsNullOrEmpty(Fases.Lista[fase].parceira); } }
-
-    bool BossesDerrotados
-    {
-        get
-        {
-            if (!boss.Morto) return false;
-            if (!TemParceira) return true;
-            return parceira != null && parceira.Morto;
-        }
-    }
-
-    void ChamarParceira()
-    {
-        var f = Fases.Lista[fase];
-        var gp = new GameObject("Boss_" + f.parceira);
-        gp.transform.SetParent(raiz.transform, false);
-        // cai do céu do lado oposto ao jogador
-        float x = jogador.transform.position.x < 0f ? Lutador.LimiteArena - 1.2f : -Lutador.LimiteArena + 1.2f;
-        gp.transform.position = new Vector3(x, 7f, 0f);
-        parceira = gp.AddComponent<Boss>();
-        parceira.Iniciar(Fases.Parceira(f));
-        parceira.ChegarNaLuta(1.6f);
-    }
-
-    /// Boss viva mais perto de x (o jogador olha para ela quando está parado).
-    public Boss BossMaisPerto(float x)
-    {
-        Boss melhor = null;
-        foreach (var b in new[] { boss, parceira })
-        {
-            if (b == null || b.Morto) continue;
-            if (melhor == null || Mathf.Abs(b.transform.position.x - x) < Mathf.Abs(melhor.transform.position.x - x)) melhor = b;
-        }
-        return melhor;
-    }
-
-    void Separar()
-    {
-        Separar(boss);
-        Separar(parceira);
-    }
-
-    /// Mantém lutadores em lados distintos quando colidem no chão.
-    void Separar(Boss inimigo) => Separar(jogador, inimigo);
 
     static void Separar(Lutador primeiro, Lutador segundo, bool ajustarCantos = false)
     {
@@ -410,16 +345,15 @@ public partial class Jogo : MonoBehaviour
             case EstadoJogo.Intro:
                 var dados = Fases.Lista[fase];
                 PainelMensagem(largura, altura, dados.titulo,
-                    dados.Guardioes + "  ·  " + (dados.espiritual ? "Dobrador espiritual" : Elementos.Nome(dados.elemento)) +
-                    "\nFraqueza: " + Elementos.Nome(Elementos.Oposto(dados.elemento)),
+                    dados.boss + "\n" + dados.dica,
                     "Fase " + (fase + 1) + " de " + Fases.Lista.Length, NoEstado > 1.2f ? "LUTE!" : "");
                 break;
 
             case EstadoJogo.Despertar:
                 float progresso = boss.ProgressoDespertar;
-                Preencher(new Rect(0, 0, largura, altura), new Color(0.10f, 0.015f, 0.04f,
-                    Mathf.Sin(progresso * Mathf.PI) * 0.72f));
-                AvisoCombate(largura, "HALLISON — AVATAR DE VAATU", "A escuridão encontrou seu Avatar.", altura);
+                Preencher(new Rect(0, 0, largura, altura), new Color(0.06f, 0.08f, 0.16f,
+                    Mathf.Sin(progresso * Mathf.PI) * 0.42f));
+                AvisoCombate(largura, "TCC II — O ÚLTIMO DESAFIO", "A formatura nunca esteve tão próxima.", altura);
                 break;
 
             case EstadoJogo.Pausado:
@@ -438,7 +372,7 @@ public partial class Jogo : MonoBehaviour
                 bool temProximaFase = fase + 1 < Fases.Lista.Length;
                 var vitoria = PainelMensagem(largura, altura, venceuPorTempo ? "Vitória por tempo" : "Vitória!",
                     venceuPorTempo ? "Você terminou com uma proporção maior de vida." :
-                    "Fase concluída  ·  " + Fases.Lista[fase].Guardioes, Fases.Lista[fase].titulo, "", true);
+                    "Fase concluída  ·  " + Fases.Lista[fase].boss, Fases.Lista[fase].titulo, "", true);
                 if (BotaoInterface(vitoria, temProximaFase ? "Próxima fase  ·  Enter" : "Ver final  ·  Enter"))
                 {
                     if (temProximaFase) IniciarFase(fase + 1);
@@ -458,7 +392,7 @@ public partial class Jogo : MonoBehaviour
 
             case EstadoJogo.Final:
                 var final = PainelMensagem(largura, altura, "4ELEMENTS — Fim",
-                    personagem + " derrotou " + TodosOsBosses() + " e dominou os 4 elementos!", "", "", true);
+                    personagem + " superou os cinco desafios curriculares do ICEA!", "", "", true);
                 if (BotaoInterface(final, "Voltar ao menu  ·  Enter")) IrParaMenu();
                 break;
         }
@@ -466,21 +400,8 @@ public partial class Jogo : MonoBehaviour
 
     void DesenharAviso(float largura, float altura)
     {
-        if (parceira != null && parceira.Chegando)
-        {
-            AvisoCombate(largura, parceira.nome + " entrou na luta!",
-                "As gêmeas do " + Elementos.Nome(parceira.elemento) + " agora lutam juntas.");
-            return;
-        }
-
-        Boss transformando = boss != null && boss.Transformando ? boss : parceira;
-        if (transformando != null && transformando.Transformando)
-            AvisoCombate(largura, "2ª etapa!", transformando.nome + " despertou o poder de " +
-                Elementos.Nome(transformando.elemento) + ".");
-        else if (boss != null && boss.VaatuManifesto && boss.EmAtaque && !string.IsNullOrEmpty(boss.GolpeSombrio))
-            AvisoCombate(largura, boss.GolpeSombrio, "Antecipe o disparo ou saia da área marcada.", altura);
-        else if (boss != null && boss.EmDueto)
-            AvisoCombate(largura, "Dueto das gêmeas", "Duda abre a rajada. Clara lança o golpe pesado.");
+        if (boss != null && boss.MostrandoAviso)
+            AvisoCombate(largura, boss.Aviso, boss.Instrucao, altura);
     }
 
     void AvisoCombate(float largura, string titulo, string mensagem, float? alturaTela = null)
@@ -535,24 +456,17 @@ public partial class Jogo : MonoBehaviour
         return Mathf.Ceil(estilo.CalcHeight(new GUIContent(texto), largura)) + 4;
     }
 
-    static string TodosOsBosses()
-    {
-        var nomes = new System.Collections.Generic.List<string>();
-        foreach (var f in Fases.Lista) { nomes.Add(f.boss); if (!string.IsNullOrEmpty(f.parceira)) nomes.Add(f.parceira); }
-        return nomes.Count < 2 ? string.Join("", nomes) : string.Join(", ", nomes.GetRange(0, nomes.Count - 1)) + " e " + nomes[nomes.Count - 1];
-    }
-
     void Menu(float largura, float altura)
     {
-        Preencher(new Rect(0, 0, largura, altura), new Color(0.04f, 0.02f, 0.08f, 0.56f));
+        Preencher(new Rect(0, 0, largura, altura), new Color(0.035f, 0.055f, 0.09f, 0.49f));
         float centro = largura * 0.5f;
         float topo = (altura - 660f) * 0.5f;
         float larguraConteudo = Mathf.Min(largura - 40f, 710f);
         float esquerda = centro - larguraConteudo * 0.5f;
 
         GUI.Label(new Rect(esquerda, topo, larguraConteudo, 68), "4ELEMENTS", sTitulo);
-        GUI.Label(new Rect(esquerda, topo + 68, larguraConteudo, 34), "A Lenda dos Dois Avatares", sNomeCarta);
-        GUI.Label(new Rect(esquerda, topo + 116, larguraConteudo, 26), "Escolha seu avatar  ·  1 / 2 ou ← →", sRotulo);
+        GUI.Label(new Rect(esquerda, topo + 68, larguraConteudo, 34), "Jornada no ICEA · Sistemas de Informação", sNomeCarta);
+        GUI.Label(new Rect(esquerda, topo + 116, larguraConteudo, 26), "Escolha seu protagonista  ·  1 / 2 ou ← →", sRotulo);
 
         const float espacoCartas = 16f;
         float larguraCarta = (larguraConteudo - espacoCartas) * 0.5f;
@@ -639,16 +553,18 @@ public partial class Jogo : MonoBehaviour
         float larguraPainel = Mathf.Min(380f, (largura - larguraTempo) * 0.5f - 2 * margem);
         float recuo = Mathf.Max(margem, (largura - 1440f) * 0.5f);
         var painelJogador = new Rect(recuo, margem, larguraPainel, 128);
-        var painelBoss = new Rect(largura - recuo - larguraPainel, margem, larguraPainel, parceira != null ? 132 : 76);
+        float alturaNomeBoss = Mathf.Max(23f, AlturaTexto(boss.nome, sHudNomeDireita, larguraPainel - 20f));
+        float alturaEtapa = Mathf.Max(21f, AlturaTexto(boss.Etapa, sHudDetalheDireita, larguraPainel - 20f));
+        var painelBoss = new Rect(largura - recuo - larguraPainel, margem, larguraPainel,
+            alturaNomeBoss + alturaEtapa + 30f);
         var painelTempo = new Rect(centro - larguraTempo * 0.5f, margem, larguraTempo, 76);
         Moldura(painelJogador, Borda);
         Moldura(painelBoss, Borda);
         Moldura(painelTempo, Borda);
 
         DesenharHudJogador(painelJogador);
-        DesenharHudBoss(boss, new Rect(painelBoss.x + 10, painelBoss.y + 6, painelBoss.width - 20, 60), true);
-        if (parceira != null)
-            DesenharHudBoss(parceira, new Rect(painelBoss.x + 10, painelBoss.y + 70, painelBoss.width - 20, 54), false);
+        DesenharHudBoss(boss, new Rect(painelBoss.x + 10, painelBoss.y + 6, painelBoss.width - 20, 60),
+            alturaNomeBoss, alturaEtapa);
 
         GUI.Label(new Rect(painelTempo.x, painelTempo.y + 3, larguraTempo, 44),
             Mathf.CeilToInt(Mathf.Max(0f, tempoLuta)).ToString(), sTempo);
@@ -674,18 +590,15 @@ public partial class Jogo : MonoBehaviour
                 jogador.AvatarAtivo ? "Estado Avatar ativo" : "G  Ativar Avatar", sHudDetalhe);
     }
 
-    void DesenharHudBoss(Boss inimigo, Rect r, bool principal)
+    void DesenharHudBoss(Boss inimigo, Rect r, float alturaNome, float alturaEtapa)
     {
-        GUI.Label(new Rect(r.x, r.y, r.width, 23), inimigo.nome, sHudNomeDireita);
-        string afinidade = inimigo.Espiritual
-            ? inimigo.Etapa2 ? "Avatar de Vaatu" : "Avatar Sombrio"
-            : Elementos.Nome(inimigo.elemento) + (inimigo.Etapa2 ? "  ·  2ª etapa" : "");
-        GUI.Label(new Rect(r.x, r.y + 23, r.width, 21), afinidade, sHudDetalheDireita);
+        GUI.Label(new Rect(r.x, r.y, r.width, alturaNome), inimigo.nome, sHudNomeDireita);
+        GUI.Label(new Rect(r.x, r.y + alturaNome, r.width, alturaEtapa), inimigo.Etapa, sHudDetalheDireita);
 
-        var barra = new Rect(r.x, r.y + 46, r.width, principal ? 12 : 8);
-        Barra(barra, inimigo.vida / (float)inimigo.vidaMax,
-            inimigo.Espiritual ? new Color(0.93f, 0.29f, 0.39f) : Elementos.Cor(inimigo.elemento));
-        if (principal && !inimigo.Etapa2)
+        var barra = new Rect(r.x, r.y + alturaNome + alturaEtapa + 4f, r.width, 12);
+        Barra(barra, inimigo.vida / (float)inimigo.vidaMax, inimigo.Etapa2 ?
+            new Color(0.94f, 0.43f, 0.32f) : new Color(0.95f, 0.68f, 0.36f));
+        if (inimigo.FinalDaCampanha && !inimigo.Etapa2)
             Preencher(new Rect(barra.center.x - 1, barra.y, 2, barra.height), Color.white);
     }
 

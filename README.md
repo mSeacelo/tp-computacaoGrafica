@@ -24,4 +24,20 @@ A ferramenta integrada ImageGen usou uma referência local por fundo. O pedido c
 - **Caminho** — noite azul-escura, duas passarelas envidraçadas, aço vermelho, palmeira, arbustos e iluminação violeta.
 - **Grafite** — mural visto de frente, nuvens douradas e vermelhas, faixa de flores tropicais, discos celestes e personagem pintada no próprio mural.
 
-Ventania, folhas, calor, poeira, chuva e energia espiritual são efeitos do Unity sobre as ilustrações.
+A primeira etapa combinava estas ilustrações com os efeitos do Unity disponíveis à época.
+
+## Campanha de Sistemas de Informação
+
+O menu usa a ilustração da entrada do ICEA. Os fundos mantêm as composições da primeira etapa. As camadas procedurais agora representam nuvens, folhas, vento, papéis, pássaros, sombras, chuva e iluminação natural. Na última arena da campanha, as janelas recebem luzes suaves durante a noite. Os efeitos ambientais são independentes dos ataques elementais dos protagonistas.
+
+| Disciplina | Chefe | Padrões e obstáculos |
+| --- | --- | --- |
+| AEDS I | Guardião dos Algoritmos | Blocos de código disparados e pilhas baixas que podem ser saltadas ou destruídas |
+| Matemática Discreta | Mestre da Lógica | Regiões sobrepostas, colunas alternadas e barreiras de grafos |
+| FTC | O Autômato | Máquina de estados Leitura → Rejeição → Reinício, com fita horizontal, quedas e disparos alternados |
+| Estágio Obrigatório | Senhor dos Prazos | Documentos em queda, relógios em movimento e relatórios que bloqueiam a passagem |
+| TCC I e TCC II | O Desafio Final da Graduação | Livros e artigos na proposta, seguidos de correções da banca, relógios em ondas e uma faixa de ataque ampla na defesa |
+
+Os avisos mostram onde os obstáculos vão aparecer. As marcações douradas identificam obstáculos destrutíveis. Blocos e pilhas baixos bloqueiam a passagem no chão, mas permitem saltos. Ataques em área e projéteis dos protagonistas interagem com obstáculos destrutíveis.
+
+A transformação do TCC ocorre no mesmo chefe aos 50% de vida. O golpe que inicia a transição deixa o chefe na metade da barra, mesmo que causasse dano excedente. A luta retoma dessa vida, com um corpo maior e novos padrões. O limite de tempo local existente de cada combate é mantido. No TCC, a comparação de vida por tempo só pode dar vitória ao jogador depois da transição para o TCC II.
