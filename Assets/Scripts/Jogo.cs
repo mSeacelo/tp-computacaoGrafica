@@ -1,6 +1,6 @@
 using UnityEngine;
 
-public enum EstadoJogo { Menu, Intro, Lutando, Pausado, VitoriaFase, Derrota, Final, Despertar, VersusPreparacao, VersusFimDoRound, VersusResultado }
+public enum EstadoJogo { Menu, Intro, Lutando, Pausado, VitoriaFase, Derrota, Cinematica, ResultadoAcademico, CreditosAcademicos, Despertar, VersusPreparacao, VersusFimDoRound, VersusResultado }
 
 /// Controla o jogo inteiro: menu, as lutas, HUD e telas de vitória/derrota.
 /// Se monta sozinho ao dar Play em QUALQUER cena (não precisa montar nada no editor).
@@ -42,7 +42,19 @@ public partial class Jogo : MonoBehaviour
         Inst = this;
         Time.timeScale = 1f;
         PrepararCamera();
-        IrParaMenu();
+        if (aberturaExecutada) IrParaMenu();
+        else
+        {
+            aberturaExecutada = true;
+            IniciarCinematica(TipoCinematica.Abertura);
+        }
+    }
+
+    void OnDestroy()
+    {
+        if (Inst != this) return;
+        EncerrarCinematica();
+        Inst = null;
     }
 
     void PrepararCamera()
@@ -67,7 +79,7 @@ public partial class Jogo : MonoBehaviour
     /// Ajusta a câmera e monta o cenário animado.
     void MostrarFundo(Ambiente ambiente, string fundo)
     {
-        if (cenario != null) Destroy(cenario.gameObject);
+        if (cenario != null) RemoverEfeito(cenario.gameObject);
         cam.orthographicSize = Mathf.Max(4.5f, 4.8f / cam.aspect);
         aspectoArena = cam.aspect;
         cam.transform.position = new Vector3(0, 2.5f, -10f);
@@ -83,6 +95,7 @@ public partial class Jogo : MonoBehaviour
 
     void IrParaMenu()
     {
+        EncerrarCinematica();
         Progresso?.Interromper();
         LimparFase();
         versus = null;
@@ -151,7 +164,7 @@ public partial class Jogo : MonoBehaviour
         estado = e;
         desde = Time.unscaledTime;
         Musica.Abafar(e == EstadoJogo.Pausado);
-        if (e == EstadoJogo.Final) Musica.Tocar("Menu", 2f);
+
     }
 
     static void TocarMusicaDaFase(DadosFase fase) => Musica.Tocar(fase.musica);
@@ -176,6 +189,11 @@ public partial class Jogo : MonoBehaviour
     void LateUpdate()
     {
         if (cam == null) return;
+        if (cinematica != null)
+        {
+            Encenar(estado == EstadoJogo.Cinematica ? Mathf.Min(NoEstado, cinematica.Duracao) : cinematica.Duracao);
+            return;
+        }
         if (boss != null && Mathf.Abs(cam.aspect - aspectoArena) > 0.01f)
         {
             aspectoArena = cam.aspect;
@@ -212,7 +230,7 @@ public partial class Jogo : MonoBehaviour
                 if (Teclado.Apertou(Tecla.Esc)) { Time.timeScale = 0f; Mudar(EstadoJogo.Pausado); break; }
                 Progresso.ContarTempo(Time.deltaTime);
                 tempoLuta -= Time.deltaTime;
-                if (boss.Morto) { EncerrarTentativa(true); break; }
+                if (boss.Morto) { EncerrarTentativa(!boss.FinalDaCampanha || boss.Etapa2); break; }
                 if (jogador.Morto) { EncerrarTentativa(false); break; }
                 if (tempoLuta <= 0f)
                 {
@@ -239,8 +257,7 @@ public partial class Jogo : MonoBehaviour
             case EstadoJogo.VitoriaFase:
                 if (NoEstado > 1f && (Teclado.Apertou(Tecla.Enter) || Teclado.Apertou(Tecla.Espaco)))
                 {
-                    if (fase + 1 < Fases.Lista.Length) IniciarFase(fase + 1);
-                    else Mudar(EstadoJogo.Final);
+                    if (PodeContinuarCampanha) ContinuarCampanha();
                 }
                 break;
 
@@ -249,8 +266,17 @@ public partial class Jogo : MonoBehaviour
                 if (NoEstado > 1f && (Teclado.Apertou(Tecla.Esc) || Teclado.Apertou(Tecla.M))) IrParaMenu();
                 break;
 
-            case EstadoJogo.Final:
-                if (NoEstado > 1f && (Teclado.Apertou(Tecla.Enter) || Teclado.Apertou(Tecla.Espaco))) IrParaMenu();
+            case EstadoJogo.Cinematica:
+                AtualizarCinematica(Teclado.Apertou(Tecla.Enter) || Teclado.Apertou(Tecla.Esc));
+                break;
+
+            case EstadoJogo.ResultadoAcademico:
+                if (Teclado.Apertou(Tecla.Enter)) Mudar(EstadoJogo.CreditosAcademicos);
+                else if (Teclado.Apertou(Tecla.Esc)) IrParaMenu();
+                break;
+
+            case EstadoJogo.CreditosAcademicos:
+                if (Teclado.Apertou(Tecla.Esc)) IrParaMenu();
                 break;
         }
     }
@@ -329,6 +355,10 @@ public partial class Jogo : MonoBehaviour
                 DesenharVersus(largura, altura);
                 return;
             }
+            if (estado == EstadoJogo.Cinematica) { DesenharCinematica(largura, altura); return; }
+            if (estado == EstadoJogo.ResultadoAcademico) { DesenharResultadoAcademico(largura, altura); return; }
+            if (estado == EstadoJogo.CreditosAcademicos) { DesenharCreditosAcademicos(largura, altura); return; }
+
             HUD(largura);
             DesenharTelasDaLuta(largura, altura);
         }
@@ -374,7 +404,6 @@ public partial class Jogo : MonoBehaviour
                 break;
 
             case EstadoJogo.VitoriaFase:
-                bool temProximaFase = fase + 1 < Fases.Lista.Length;
                 bool contratado = Fases.Lista[fase].desafio == Desafio.Estagio;
                 string tituloVitoria = contratado ? "PARABÉNS, VOCÊ FOI CONTRATADO!" :
                     venceuPorTempo ? "Vitória por tempo" : "Vitória!";
@@ -384,22 +413,14 @@ public partial class Jogo : MonoBehaviour
                     "Fase concluída  ·  " + Fases.Lista[fase].boss;
                 var vitoria = PainelMensagem(largura, altura, tituloVitoria, historiaVitoria,
                     Fases.Lista[fase].titulo, "", true);
-                if (BotaoInterface(vitoria, temProximaFase ? "Próxima fase  ·  Enter" : "Ver final  ·  Enter"))
-                {
-                    if (temProximaFase) IniciarFase(fase + 1);
-                    else Mudar(EstadoJogo.Final);
-                }
+                if (BotaoInterface(vitoria, "Próxima fase  ·  Enter") && PodeContinuarCampanha)
+                    ContinuarCampanha();
                 break;
 
             case EstadoJogo.Derrota:
                 TelaReprovacao(largura, altura);
                 break;
 
-            case EstadoJogo.Final:
-                var final = PainelMensagem(largura, altura, "4ELEMENTS — Fim",
-                    personagem + " superou os cinco desafios curriculares do ICEA!", "", "", true);
-                if (BotaoInterface(final, "Voltar ao menu  ·  Enter")) IrParaMenu();
-                break;
         }
     }
 

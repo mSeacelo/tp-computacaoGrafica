@@ -20,7 +20,7 @@ public partial class Jogo
     void NovaCampanha()
     {
         Progresso = new ProgressoAcademico(personagem, Fases.Lista.Length);
-        IniciarFase(0);
+        IniciarCinematica(TipoCinematica.Ingresso);
     }
 
     void ContinuarCampanha()
@@ -33,6 +33,11 @@ public partial class Jogo
     {
         Progresso.Concluir(aprovado);
         LimparEfeitosDeCombate();
+        if (aprovado && boss.FinalDaCampanha && boss.Etapa2 && boss.Morto && Progresso.PrimeiraPendente < 0)
+        {
+            IniciarCinematica(TipoCinematica.Formatura);
+            return;
+        }
         Mudar(aprovado ? EstadoJogo.VitoriaFase : EstadoJogo.Derrota);
     }
 

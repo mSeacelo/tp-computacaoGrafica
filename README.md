@@ -35,9 +35,20 @@ O menu usa a ilustração da entrada do ICEA. Os fundos mantêm as composições
 | AEDS I | Guardião dos Algoritmos | Terminal ambulante, vetores fora de ordem, bugs eletrônicos e blocos que podem ser destruídos |
 | Matemática Discreta | Mestre da Lógica | Poliedro articulado, interseções, negações alternadas e vértices que formam barreiras |
 | FTC | O Autômato | Esteira com símbolos binários e um ciclo de leitura, rejeição e reinício |
-| Estágio Obrigatório | Senhor dos Prazos | Papelada de quatro braços, pastas, e-mails, relatórios e relógios |
+| Estágio Obrigatório | O Recrutador Impossível | Currículos, testes técnicos, cartas de rejeição e vagas que viram portas fechadas |
 | Trabalho de Conclusão de Curso | O Desafio Final da Graduação | Criatura de livros e artigos, réguas da ABNT e correções em vermelho |
 
 Observe a pose do chefe, a trajetória dos objetos e as marcações no piso. Marcas douradas identificam obstáculos destrutíveis. Pilhas e blocos baixos bloqueiam a passagem no chão, mas permitem saltos. Golpes em área e projéteis dos protagonistas podem destruir esses obstáculos. As ondas mais raras têm aviso próprio e um sinal sonoro de preparação.
 
 Os sprites em `Assets/Resources/Academico/Redesign/` foram desenhados diretamente em pixels. Os quadros dos chefes alternam expressões e partes mecânicas. As artes dos ataques foram recortadas até seus limites visuais para alinhar tamanho e colisão no jogo.
+
+
+## Progressão acadêmica e cenas
+
+- **História** inicia uma campanha com o protagonista selecionado. A abertura de 10,6 segundos ocorre uma vez ao iniciar o jogo. A sequência de ingresso tem cinco cenas e antecede a primeira batalha. Enter ou Esc pula as sequências.
+- **Reprovação.** Cada derrota registra uma reprovação na disciplina atual. Uma nova tentativa preserva as aprovações e reduz a vida, o dano e a frequência do chefe em 5 pontos percentuais por reprovação, com piso de 75%. Os avisos dos obstáculos duram um pouco mais a cada reprovação. A opção **Continuar campanha** retoma a primeira disciplina pendente durante a mesma sessão do jogo.
+- **Formatura.** A cerimônia exige a vitória definitiva no último combate. O histórico final registra aprovações, reprovações e tentativas. O tempo exibido soma apenas os períodos de combate ativo de todas as tentativas. Pausa, menu e cenas ficam fora dessa soma. O projeto ainda usa o limite de cada batalha, sem um prazo global para a graduação.
+
+Davi e Marcelo aparecem com os sprites originais nas cenas de chegada e caminhada. Os figurinos de formatura, o palco e os acessórios estão em `Assets/Resources/Academico/Cinema/`. As cenas usam movimentos de câmera, enquadramento, luz, partículas e animação de sprites em tempo real.
+
+As faixas `AberturaICEA`, `CaminhadaICEA`, `DiplomaICEA` e `DefesaICEA` foram compostas e sintetizadas para esta etapa, sem amostras sonoras externas. As demais trilhas do projeto são preexistentes. As referências das ilustrações do campus e do mural continuam registradas no início deste documento.

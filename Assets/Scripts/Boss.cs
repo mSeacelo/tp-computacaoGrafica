@@ -11,6 +11,7 @@ public class Boss : Lutador
     DadosFase dados;
     float dificuldade = 1f;
     float BonusReacao => (1f - dificuldade) * 1.2f;
+    float AvisoAdaptado(float aviso) => aviso + BonusReacao + Mathf.Max(0f, aviso - 0.6f) * (1f - dificuldade) * 0.6f;
     int DanoAdaptado(int dano) => Mathf.Max(1, Mathf.RoundToInt(dano * dificuldade));
     SpriteRenderer[] paginas;
     readonly Sprite[] poses = new Sprite[3];
@@ -116,7 +117,7 @@ public class Boss : Lutador
         {
             Etapa2 = true;
             TrocarPoses("Auditorio");
-            Musica.Tocar("Agni_Kai", 0.8f);
+            Musica.Tocar("DefesaICEA", 0.8f);
             tamanho = new Vector2(2.15f, 3.7f);
             velocidade = 2.65f;
             padrao = golpesDesdeSuper = 0;
@@ -219,21 +220,21 @@ public class Boss : Lutador
         int dano, int resistencia = 0, bool barreira = false, float fracaoLargura = 1f, string trocaPorProximidade = null)
     {
         ObstaculoCurricular.Criar(this, "Redesign/" + sprite, new Vector2(Fixar(x, largura), altura * 0.5f),
-            new Vector2(largura, altura), Vector2.zero, aviso + BonusReacao, duracao, DanoAdaptado(dano), resistencia, barreira, fracaoLargura, trocaPorProximidade);
+            new Vector2(largura, altura), Vector2.zero, AvisoAdaptado(aviso), duracao, DanoAdaptado(dano), resistencia, barreira, fracaoLargura, trocaPorProximidade);
     }
 
     void Disparo(string sprite, float x, float altura, float largura, float velocidadeX, float aviso, int dano,
         int resistencia = 0)
     {
         ObstaculoCurricular.Criar(this, "Redesign/" + sprite, new Vector2(Fixar(x, largura), altura),
-            new Vector2(largura, 0.62f), new Vector2(velocidadeX, 0), aviso + BonusReacao, (LimiteArena * 2f + 0.8f) / Mathf.Abs(velocidadeX),
+            new Vector2(largura, 0.62f), new Vector2(velocidadeX, 0), AvisoAdaptado(aviso), (LimiteArena * 2f + 0.8f) / Mathf.Abs(velocidadeX),
             DanoAdaptado(dano), resistencia);
     }
 
     void Queda(string sprite, float x, float aviso, int dano)
     {
         ObstaculoCurricular.Criar(this, "Redesign/" + sprite, new Vector2(Fixar(x, 0.86f), 4.65f),
-            new Vector2(0.86f, 0.88f), Vector2.down * 8f, aviso + BonusReacao, 0.92f, DanoAdaptado(dano));
+            new Vector2(0.86f, 0.88f), Vector2.down * 8f, AvisoAdaptado(aviso), 0.92f, DanoAdaptado(dano));
     }
 
     void Algoritmos(float alvo)

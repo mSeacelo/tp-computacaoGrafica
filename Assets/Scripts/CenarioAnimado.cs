@@ -22,6 +22,8 @@ public class CenarioAnimado : MonoBehaviour
     readonly List<Object> recursosGerados = new List<Object>();
     Camera cam;
     SpriteRenderer fundo;
+    public float DeslocamentoCinematico { get; set; }
+    public Color LuzCinematica { get; set; } = Color.white;
     Ambiente ambiente;
     float tempo;
     const float CentroY = 2.5f;
@@ -138,15 +140,15 @@ public class CenarioAnimado : MonoBehaviour
         float meiaLargura = meiaAltura * cam.aspect;
         float alturaArte = Mathf.Max((meiaAltura + 0.25f - CentroY) / Piso,
             (meiaAltura + 0.25f + CentroY) / (1f - Piso));
-        float larguraArte = Mathf.Max(alturaArte * 16f / 9f, meiaLargura * 2f + 0.5f);
+        float larguraArte = Mathf.Max(alturaArte * 16f / 9f, meiaLargura * 2f + 0.5f + 2f * Mathf.Abs(DeslocamentoCinematico));
         if (fundo.sprite != null)
         {
             Vector2 tamanho = fundo.sprite.bounds.size;
             fundo.transform.localScale = new Vector3(larguraArte / tamanho.x, alturaArte / tamanho.y, 1);
-            fundo.transform.localPosition = Vector3.up * alturaArte * (0.5f - Piso);
+            fundo.transform.localPosition = new Vector3(DeslocamentoCinematico, alturaArte * (0.5f - Piso), 0);
             Color tinta = ambiente == Ambiente.Menu ? new Color(0.84f, 0.91f, 0.98f) : Color.white;
             float luz = Mathf.Lerp(0.91f, 1f, Mathf.PerlinNoise(tempo * 0.09f, 3f));
-            fundo.color = new Color(tinta.r * luz, tinta.g * luz, tinta.b * luz);
+            fundo.color = new Color(tinta.r * luz, tinta.g * luz, tinta.b * luz) * LuzCinematica;
         }
 
         foreach (var p in particulas) Animar(p, meiaLargura, meiaAltura, larguraArte, alturaArte);
