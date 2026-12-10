@@ -9,6 +9,9 @@ public class Boss : Lutador
     const float DuracaoDespertar = 3.6f;
     const int TotalPaginas = 24;
     DadosFase dados;
+    float dificuldade = 1f;
+    float BonusReacao => (1f - dificuldade) * 1.2f;
+    int DanoAdaptado(int dano) => Mathf.Max(1, Mathf.RoundToInt(dano * dificuldade));
     SpriteRenderer[] paginas;
     readonly Sprite[] poses = new Sprite[3];
     static AudioClip campainha;
@@ -30,19 +33,20 @@ public class Boss : Lutador
     protected override float MultRecuo => Etapa2 ? 0.24f : 0.46f;
     protected override float InvulAposDano => 0.12f;
 
-    public void Iniciar(DadosFase fase)
+    public void Iniciar(DadosFase fase, float dificuldade = 1f)
     {
         dados = fase;
+        this.dificuldade = Mathf.Clamp(dificuldade, 0.75f, 1f);
         nome = fase.boss;
         time = 1;
         tamanho = fase.porte;
-        vidaMax = fase.vida;
+        vidaMax = Mathf.RoundToInt(fase.vida * this.dificuldade);
         velocidade = fase.velocidade;
         Direcao = -1;
         TrocarPoses(fase.sprite);
         Montar(null, Color.white, 9);
         Animar();
-        proximoAtaque = Time.time + 3.2f;
+        proximoAtaque = Time.time + 3.2f + BonusReacao;
     }
 
     void TrocarPoses(string nomeSprite)
@@ -158,7 +162,7 @@ public class Boss : Lutador
         {
             Superataque(alvo);
             golpesDesdeSuper = 0;
-            proximoAtaque = Time.time + 3.65f;
+            proximoAtaque = Time.time + 3.65f / dificuldade;
             return;
         }
 
@@ -173,14 +177,14 @@ public class Boss : Lutador
         }
         padrao++;
         golpesDesdeSuper++;
-        proximoAtaque = Time.time + (Etapa2 ? 2.32f : dados.intervalo);
+        proximoAtaque = Time.time + (Etapa2 ? 2.32f : dados.intervalo) / dificuldade;
     }
 
     void Preparar(Golpe tipo, float duracao)
     {
         golpe = tipo;
         inicioPreparo = Time.time;
-        fimPreparo = inicioPreparo + duracao;
+        fimPreparo = inicioPreparo + duracao + BonusReacao;
     }
 
     void AnunciarSuper(string nomeGolpe, string instrucao)
@@ -215,21 +219,21 @@ public class Boss : Lutador
         int dano, int resistencia = 0, bool barreira = false, float fracaoLargura = 1f)
     {
         ObstaculoCurricular.Criar(this, "Redesign/" + sprite, new Vector2(Fixar(x, largura), altura * 0.5f),
-            new Vector2(largura, altura), Vector2.zero, aviso, duracao, dano, resistencia, barreira, fracaoLargura);
+            new Vector2(largura, altura), Vector2.zero, aviso + BonusReacao, duracao, DanoAdaptado(dano), resistencia, barreira, fracaoLargura);
     }
 
     void Disparo(string sprite, float x, float altura, float largura, float velocidadeX, float aviso, int dano,
         int resistencia = 0)
     {
         ObstaculoCurricular.Criar(this, "Redesign/" + sprite, new Vector2(Fixar(x, largura), altura),
-            new Vector2(largura, 0.62f), new Vector2(velocidadeX, 0), aviso, (LimiteArena * 2f + 0.8f) / Mathf.Abs(velocidadeX),
-            dano, resistencia);
+            new Vector2(largura, 0.62f), new Vector2(velocidadeX, 0), aviso + BonusReacao, (LimiteArena * 2f + 0.8f) / Mathf.Abs(velocidadeX),
+            DanoAdaptado(dano), resistencia);
     }
 
     void Queda(string sprite, float x, float aviso, int dano)
     {
         ObstaculoCurricular.Criar(this, "Redesign/" + sprite, new Vector2(Fixar(x, 0.86f), 4.65f),
-            new Vector2(0.86f, 0.88f), Vector2.down * 8f, aviso, 0.92f, dano);
+            new Vector2(0.86f, 0.88f), Vector2.down * 8f, aviso + BonusReacao, 0.92f, DanoAdaptado(dano));
     }
 
     void Algoritmos(float alvo)

@@ -83,6 +83,7 @@ public partial class Jogo : MonoBehaviour
 
     void IrParaMenu()
     {
+        Progresso?.Interromper();
         LimparFase();
         versus = null;
         Time.timeScale = 1f;
@@ -121,6 +122,8 @@ public partial class Jogo : MonoBehaviour
         LimparFase();
         Time.timeScale = 1f;
         fase = i;
+        Progresso ??= new ProgressoAcademico(personagem, Fases.Lista.Length);
+        Progresso.Iniciar(i);
         var dados = Fases.Lista[i];
         MostrarFundo(dados.ambiente, dados.fundo);
         TocarMusicaDaFase(dados);
@@ -136,7 +139,7 @@ public partial class Jogo : MonoBehaviour
         gb.transform.SetParent(raiz.transform, false);
         gb.transform.position = new Vector3(4f, 0f, 0f);
         boss = gb.AddComponent<Boss>();
-        boss.Iniciar(dados);
+        boss.Iniciar(dados, Progresso[i].Dificuldade);
 
         tempoLuta = TEMPO_LUTA;
         venceuPorTempo = false;
@@ -198,7 +201,7 @@ public partial class Jogo : MonoBehaviour
             case EstadoJogo.Menu:
                 if (Teclado.Apertou(Tecla.Um) || Teclado.Apertou(Tecla.Esquerda) || Teclado.Apertou(Tecla.A)) personagem = Personagem.Marcelo;
                 if (Teclado.Apertou(Tecla.Dois) || Teclado.Apertou(Tecla.Direita) || Teclado.Apertou(Tecla.D)) personagem = Personagem.Davi;
-                if (Teclado.Apertou(Tecla.Enter) || Teclado.Apertou(Tecla.Espaco)) IniciarFase(0);
+                if (Teclado.Apertou(Tecla.Enter) || Teclado.Apertou(Tecla.Espaco)) NovaCampanha();
                 break;
 
             case EstadoJogo.Intro:
@@ -207,17 +210,18 @@ public partial class Jogo : MonoBehaviour
 
             case EstadoJogo.Lutando:
                 if (Teclado.Apertou(Tecla.Esc)) { Time.timeScale = 0f; Mudar(EstadoJogo.Pausado); break; }
+                Progresso.ContarTempo(Time.deltaTime);
                 tempoLuta -= Time.deltaTime;
-                if (boss.Morto) { Mudar(EstadoJogo.VitoriaFase); break; }
-                if (jogador.Morto) { Mudar(EstadoJogo.Derrota); break; }
+                if (boss.Morto) { EncerrarTentativa(true); break; }
+                if (jogador.Morto) { EncerrarTentativa(false); break; }
                 if (tempoLuta <= 0f)
                 {
                     // tempo esgotado: vence quem tiver mais vida (em %)
                     tempoLuta = 0f;
                     venceuPorTempo = true;
-                    bool ganhou = (!boss.FinalDaCampanha || boss.Etapa2) &&
+                    bool ganhou = !boss.FinalDaCampanha &&
                         jogador.vida / (float)jogador.vidaMax > boss.vida / (float)boss.vidaMax;
-                    Mudar(ganhou ? EstadoJogo.VitoriaFase : EstadoJogo.Derrota);
+                    EncerrarTentativa(ganhou);
                 }
                 Separar(jogador, boss);
                 break;
@@ -382,13 +386,7 @@ public partial class Jogo : MonoBehaviour
                 break;
 
             case EstadoJogo.Derrota:
-                var derrota = PainelMensagem(largura, altura, venceuPorTempo ? "Tempo esgotado" : "Derrota",
-                    "Enter tenta de novo  ·  Esc volta ao menu", Fases.Lista[fase].titulo, "", true);
-                if (BotaoInterface(new Rect(derrota.x, derrota.y, (derrota.width - 12) * 0.5f, derrota.height), "Tentar de novo"))
-                    IniciarFase(fase);
-                if (BotaoInterface(new Rect(derrota.center.x + 6, derrota.y, (derrota.width - 12) * 0.5f, derrota.height),
-                    "Menu", false))
-                    IrParaMenu();
+                TelaReprovacao(largura, altura);
                 break;
 
             case EstadoJogo.Final:
@@ -478,11 +476,15 @@ public partial class Jogo : MonoBehaviour
               "90 de vida", "Baixo e ágil",
               Lutador.Quadros("Davi", "Idle_front").Length > 0 ? "Davi" : "Base", "2");
 
-        float larguraBotoes = Mathf.Min(larguraConteudo, 560f);
-        float inicioBotoes = centro - larguraBotoes * 0.5f;
-        if (BotaoInterface(new Rect(inicioBotoes, topo + 484, 190, 52), "História · Enter"))
-            IniciarFase(0);
-        if (BotaoInterface(new Rect(inicioBotoes + 200, topo + 484, larguraBotoes - 200, 52), "Versus Local — 2 Jogadores", false))
+        float larguraBotoes = Mathf.Min(larguraConteudo, 660f);
+        var botoes = new Rect(centro - larguraBotoes * 0.5f, topo + 484, larguraBotoes, 52);
+        bool continuar = PodeContinuarCampanha;
+        int totalBotoes = continuar ? 3 : 2;
+        if (BotaoInterface(ColunaVersus(botoes, 0, totalBotoes), continuar ? "Nova campanha" : "História · Enter"))
+            NovaCampanha();
+        else if (continuar && BotaoInterface(ColunaVersus(botoes, 1, totalBotoes), "Continuar campanha"))
+            ContinuarCampanha();
+        else if (BotaoInterface(ColunaVersus(botoes, totalBotoes - 1, totalBotoes), "Versus Local", false))
             AbrirVersus();
 
         Moldura(new Rect(esquerda, topo + 556, larguraConteudo, 96), Borda);
