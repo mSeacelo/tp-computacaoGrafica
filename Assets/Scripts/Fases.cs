@@ -43,8 +43,8 @@ public static class Fases
         new DadosFase
         {
             titulo = "Estágio Obrigatório", tituloArena = "Reta Final do Curso",
-            boss = "Senhor dos Prazos", sprite = "Expediente", desafio = Desafio.Estagio,
-            dica = "Saia das marcações dos documentos e pule ou destrua os relatórios.",
+            boss = "O Recrutador Impossível", sprite = "Recrutador", desafio = Desafio.Estagio,
+            dica = "Cinco anos de experiência para a primeira vaga? Desvie das rejeições e atravesse a seleção.",
             fundo = "Fachada", ambiente = Ambiente.Chuva, musica = "Nacao_Agua",
             vida = 195, porte = new Vector2(1.45f, 2.4f), velocidade = 2.9f, intervalo = 2.6f
         },

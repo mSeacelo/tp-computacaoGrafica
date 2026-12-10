@@ -375,9 +375,15 @@ public partial class Jogo : MonoBehaviour
 
             case EstadoJogo.VitoriaFase:
                 bool temProximaFase = fase + 1 < Fases.Lista.Length;
-                var vitoria = PainelMensagem(largura, altura, venceuPorTempo ? "Vitória por tempo" : "Vitória!",
+                bool contratado = Fases.Lista[fase].desafio == Desafio.Estagio;
+                string tituloVitoria = contratado ? "PARABÉNS, VOCÊ FOI CONTRATADO!" :
+                    venceuPorTempo ? "Vitória por tempo" : "Vitória!";
+                string historiaVitoria = contratado ?
+                    "Depois de inúmeras entrevistas, testes técnicos e currículos enviados, finalmente apareceu uma oportunidade." :
                     venceuPorTempo ? "Você terminou com uma proporção maior de vida." :
-                    "Fase concluída  ·  " + Fases.Lista[fase].boss, Fases.Lista[fase].titulo, "", true);
+                    "Fase concluída  ·  " + Fases.Lista[fase].boss;
+                var vitoria = PainelMensagem(largura, altura, tituloVitoria, historiaVitoria,
+                    Fases.Lista[fase].titulo, "", true);
                 if (BotaoInterface(vitoria, temProximaFase ? "Próxima fase  ·  Enter" : "Ver final  ·  Enter"))
                 {
                     if (temProximaFase) IniciarFase(fase + 1);

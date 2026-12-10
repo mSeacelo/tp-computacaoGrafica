@@ -8,6 +8,7 @@ public sealed class ObstaculoCurricular : MonoBehaviour
     static readonly Dictionary<string, Sprite> sprites = new Dictionary<string, Sprite>();
     Boss dono;
     SpriteRenderer visual, marca;
+    Sprite arteArmada;
     Vector2 origem, velocidade, tamanho;
     float tempo, aviso, duracao, brilhoAte, larguraCaixa;
     int dano, resistencia;
@@ -24,7 +25,7 @@ public sealed class ObstaculoCurricular : MonoBehaviour
     }
 
     public static ObstaculoCurricular Criar(Boss dono, string sprite, Vector2 origem, Vector2 tamanho,
-        Vector2 velocidade, float aviso, float duracao, int dano, int resistencia = 0, bool barreira = false, float fracaoLargura = 1f)
+        Vector2 velocidade, float aviso, float duracao, int dano, int resistencia = 0, bool barreira = false, float fracaoLargura = 1f, string trocaPorProximidade = null)
     {
         var objeto = new GameObject(sprite);
         objeto.transform.SetParent(dono.transform.parent, false);
@@ -40,6 +41,7 @@ public sealed class ObstaculoCurricular : MonoBehaviour
         obstaculo.dano = dano;
         obstaculo.resistencia = resistencia;
         obstaculo.barreira = barreira;
+        if (trocaPorProximidade != null) obstaculo.arteArmada = SpriteDe(trocaPorProximidade);
         obstaculo.visual = obstaculo.Render("Obstáculo", SpriteDe(sprite), tamanho, 15);
         obstaculo.visual.color = new Color(1f, 0.89f, 0.63f, 0.40f);
         obstaculo.marca = PosesDeCombate.MarcarChao(origem.x, obstaculo.larguraCaixa,
@@ -70,12 +72,24 @@ public sealed class ObstaculoCurricular : MonoBehaviour
         tempo += Time.deltaTime;
         if (tempo >= aviso + duracao) { Remover(); return; }
 
+        if (arteArmada != null && !Armado && Jogo.Inst.jogador != null &&
+            Mathf.Abs(Jogo.Inst.jogador.transform.position.x - origem.x) <= 1.38f)
+            tempo = Mathf.Max(tempo, aviso - 0.36f);
+
         marca.enabled = !Armado;
         if (!Armado)
         {
             float pulso = 0.34f + 0.22f * Mathf.Abs(Mathf.Sin(tempo * 13f));
             visual.color = new Color(1f, 0.89f, 0.63f, pulso);
             return;
+        }
+
+        if (arteArmada != null)
+        {
+            visual.sprite = arteArmada;
+            Vector2 natural = arteArmada.bounds.size;
+            visual.transform.localScale = new Vector3(tamanho.x / natural.x, tamanho.y / natural.y, 1);
+            arteArmada = null;
         }
 
         Vector3 anterior = transform.position;

@@ -187,9 +187,9 @@ public class Boss : Lutador
         fimPreparo = inicioPreparo + duracao + BonusReacao;
     }
 
-    void AnunciarSuper(string nomeGolpe, string instrucao)
+    void AnunciarSuper(string nomeGolpe, string instrucao, float preparo = 1.48f)
     {
-        Preparar(Golpe.Super, 1.48f);
+        Preparar(Golpe.Super, preparo);
         Aviso = nomeGolpe;
         Instrucao = instrucao;
         Mover(0);
@@ -216,10 +216,10 @@ public class Boss : Lutador
     float Fixar(float x, float largura) => Mathf.Clamp(x, -LimiteArena + largura * 0.5f, LimiteArena - largura * 0.5f);
 
     void Bloco(string sprite, float x, float largura, float altura, float aviso, float duracao,
-        int dano, int resistencia = 0, bool barreira = false, float fracaoLargura = 1f)
+        int dano, int resistencia = 0, bool barreira = false, float fracaoLargura = 1f, string trocaPorProximidade = null)
     {
         ObstaculoCurricular.Criar(this, "Redesign/" + sprite, new Vector2(Fixar(x, largura), altura * 0.5f),
-            new Vector2(largura, altura), Vector2.zero, aviso + BonusReacao, duracao, DanoAdaptado(dano), resistencia, barreira, fracaoLargura);
+            new Vector2(largura, altura), Vector2.zero, aviso + BonusReacao, duracao, DanoAdaptado(dano), resistencia, barreira, fracaoLargura, trocaPorProximidade);
     }
 
     void Disparo(string sprite, float x, float altura, float largura, float velocidadeX, float aviso, int dano,
@@ -303,21 +303,33 @@ public class Boss : Lutador
 
     void Estagio(float alvo)
     {
-        switch (padrao % 3)
+        float centro = Mathf.Clamp(alvo, -LimiteArena + 2.3f, LimiteArena - 2.3f);
+        switch (padrao % 5)
         {
-            case 0:
-                float centro = Mathf.Clamp(alvo, -LimiteArena + 1.9f, LimiteArena - 1.9f);
+            case 0: // Experiência obrigatória e devolutiva automática.
+                Disparo("Curriculo", transform.position.x, 0.58f, 0.92f, Direcao * 6.5f, 0.7f, 11);
+                Disparo("CartaNegada", transform.position.x, 2.35f, 0.88f, Direcao * 7.1f, 1.12f, 10);
+                break;
+            case 1: // O anúncio vira uma porta fechada quando o candidato se aproxima.
+                Preparar(Golpe.Pesado, 0.91f);
+                Bloco("AnuncioVaga", (alvo + transform.position.x) * 0.5f, 0.86f, 1.12f, 1.7f, 1.55f,
+                    10, 15, true, trocaPorProximidade: "Redesign/PortaVaga");
+                break;
+            case 2: // Triagem, teste, RH, técnica e gestor alternam à esquerda e à direita.
+                Preparar(Golpe.Pesado, 0.88f);
+                for (int i = 0; i < 5; i++)
+                    Bloco(i == 1 ? "TesteTecnico" : i == 4 ? "PortaVaga" : "Curriculo",
+                        centro + (i % 2 == 0 ? -1 : 1) * (0.9f + 0.15f * i), 0.87f, 0.84f,
+                        0.72f + i * 0.23f, 0.44f, 8);
+                break;
+            case 3: // Nenhum retorno positivo.
                 for (int i = -1; i <= 1; i++)
-                    Queda(i == 0 ? "Alerta" : "Pasta", centro + 1.42f * i, 0.64f + (i + 1) * 0.22f, 12);
+                    Queda("CartaNegada", centro + 1.36f * i, 0.64f + (i + 1) * 0.22f, 11);
                 break;
-            case 1: // Reunião que poderia ser um e-mail.
-                Preparar(Golpe.Pesado, 0.76f);
-                Bloco("Relatorio", (alvo + transform.position.x) * 0.5f, 1.12f, 1.05f, 0.76f, 2.1f, 10, 16, true);
-                Disparo("Email", transform.position.x, 2.35f, 0.9f, Direcao * 6.2f, 0.95f, 11);
-                break;
-            default:
-                Disparo("Horario", transform.position.x, 0.6f, 0.78f, Direcao * 8.8f, 0.6f, 13);
-                Queda("Pasta", alvo + Direcao * 1.55f, 1.1f, 11);
+            default: // Cinco anos comprovados para a primeira oportunidade.
+                Preparar(Golpe.Pesado, 0.85f);
+                Bloco("Curriculo", (alvo + transform.position.x) * 0.5f, 1.10f, 1.08f, 0.85f, 1.65f, 10, 16, true);
+                Disparo("TesteTecnico", transform.position.x, 0.6f, 0.94f, Direcao * 7.8f, 1.14f, 10);
                 break;
         }
     }
@@ -396,10 +408,13 @@ public class Boss : Lutador
                         i == 1 ? 0.9f : 1.18f, Direcao * 7.3f, 1.38f + i * 0.53f, 11);
                 break;
             case Desafio.Estagio:
-                AnunciarSuper("SEXTA-FEIRA ÀS 17H59", "Saia das marcações e pule a última demanda.");
-                Queda("Alerta", centro, 1.3f, 12);
-                Queda("Pasta", centro + 1.55f * Direcao, 1.66f, 12);
-                Disparo("Horario", -Direcao * LimiteArena, 0.6f, 0.75f, Direcao * 7.2f, 1.9f, 12);
+                AnunciarSuper("A VAGA DE ESTÁGIO JÚNIOR SÊNIOR",
+                    "5 anos de experiência · 15 linguagens · inglês fluente\nDisponibilidade integral · estágio prévio\nRemuneração a combinar",
+                    2.12f);
+                Bloco("AnuncioVaga", centro, 2.25f, 1.47f, 2.05f, 0.75f, 15);
+                Queda("Curriculo", centro + 1.62f * Direcao, 2.31f, 11);
+                Queda("CartaNegada", centro - 1.55f * Direcao, 2.53f, 11);
+                Disparo("Horario", -Direcao * LimiteArena, 0.6f, 0.75f, Direcao * 7.2f, 2.75f, 11);
                 break;
             case Desafio.Tcc:
                 AnunciarSuper("A BANCA EXAMINADORA", "Saia da projeção e desvie das correções marcadas.");
