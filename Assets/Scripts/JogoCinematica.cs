@@ -32,6 +32,7 @@ public partial class Jogo
 
     void IniciarCinematica(TipoCinematica tipo)
     {
+        if (tipo == TipoCinematica.Formatura && EncerrarSePrazoEsgotado()) return;
         EncerrarCinematica();
         Time.timeScale = 1f;
         Vector2 origemChefe = boss != null ? (Vector2)boss.transform.position : Vector2.zero;
@@ -99,6 +100,7 @@ public partial class Jogo
                 IniciarFase(0);
                 break;
             case TipoCinematica.Formatura:
+                if (EncerrarSePrazoEsgotado()) break;
                 Encenar(cinematica.Duracao);
                 Mudar(EstadoJogo.ResultadoAcademico);
                 break;

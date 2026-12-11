@@ -13,11 +13,16 @@ public sealed class ProgressoAcademico
         public float Dificuldade => 1f - 0.05f * Mathf.Min(5, Reprovacoes);
     }
 
+    public const int PrazoGraduacaoEmSegundos = 10 * 60;
+
     readonly Disciplina[] disciplinas;
     int tentativaAberta = -1;
 
     public Personagem Graduando { get; }
     public double SegundosDeCombate { get; private set; }
+    public double SegundosRestantes => Math.Max(0d, PrazoGraduacaoEmSegundos - SegundosDeCombate);
+    public bool PrazoEsgotado => SegundosRestantes == 0d;
+    public bool GraduacaoConcluida => !PrazoEsgotado && PrimeiraPendente < 0;
     public int Aprovacoes => disciplinas.Count(d => d.Aprovada);
     public int Reprovacoes => disciplinas.Sum(d => d.Reprovacoes);
     public int Tentativas => disciplinas.Sum(d => d.Tentativas);
@@ -32,14 +37,15 @@ public sealed class ProgressoAcademico
 
     public void Iniciar(int indice)
     {
-        if (disciplinas[indice].Aprovada) return;
+        if (PrazoEsgotado || disciplinas[indice].Aprovada) return;
         tentativaAberta = indice;
         disciplinas[indice].Tentativas++;
     }
 
     public void ContarTempo(float segundos)
     {
-        if (tentativaAberta >= 0 && segundos > 0f) SegundosDeCombate += segundos;
+        if (tentativaAberta >= 0 && segundos > 0f)
+            SegundosDeCombate = Math.Min(PrazoGraduacaoEmSegundos, SegundosDeCombate + segundos);
     }
 
     public void Concluir(bool aprovado)
@@ -47,6 +53,7 @@ public sealed class ProgressoAcademico
         if (tentativaAberta < 0) return;
         var disciplina = disciplinas[tentativaAberta];
         tentativaAberta = -1;
+        if (PrazoEsgotado) return;
         if (aprovado) disciplina.Aprovada = true;
         else disciplina.Reprovacoes++;
     }

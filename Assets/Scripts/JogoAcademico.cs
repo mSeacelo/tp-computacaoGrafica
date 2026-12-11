@@ -15,7 +15,28 @@ public partial class Jogo
         "O orientador solicitou apenas mais algumas correções."
     };
 
-    bool PodeContinuarCampanha => Progresso != null && Progresso.PrimeiraPendente >= 0;
+    int quadroContado = -1;
+
+    bool PodeContinuarCampanha => Progresso != null && !Progresso.PrazoEsgotado && Progresso.PrimeiraPendente >= 0;
+
+    void ContarTempoDeCombate()
+    {
+        if (quadroContado == Time.frameCount) return;
+        quadroContado = Time.frameCount;
+        Progresso.ContarTempo(Time.deltaTime);
+    }
+
+    bool EncerrarSePrazoEsgotado()
+    {
+        if (Progresso?.PrazoEsgotado != true) return false;
+
+        Progresso.Interromper();
+        EncerrarCinematica();
+        LimparFase();
+        Time.timeScale = 1f;
+        Mudar(EstadoJogo.GameOverAcademico);
+        return true;
+    }
 
     void NovaCampanha()
     {
@@ -25,20 +46,31 @@ public partial class Jogo
 
     void ContinuarCampanha()
     {
+        if (!PodeContinuarCampanha) return;
         personagem = Progresso.Graduando;
         IniciarFase(Progresso.PrimeiraPendente);
     }
 
     void EncerrarTentativa(bool aprovado)
     {
+        if (EncerrarSePrazoEsgotado()) return;
         Progresso.Concluir(aprovado);
         LimparEfeitosDeCombate();
-        if (aprovado && boss.FinalDaCampanha && boss.Etapa2 && boss.Morto && Progresso.PrimeiraPendente < 0)
+        if (aprovado && boss.FinalDaCampanha && boss.Etapa2 && boss.Morto && Progresso.GraduacaoConcluida)
         {
             IniciarCinematica(TipoCinematica.Formatura);
             return;
         }
         Mudar(aprovado ? EstadoJogo.VitoriaFase : EstadoJogo.Derrota);
+    }
+
+    void TelaGameOverAcademico(float largura, float altura)
+    {
+        var acoes = PainelMensagem(largura, altura, "GAME OVER",
+            "O estudante não conseguiu se formar dentro do prazo.",
+            "PRAZO DA GRADUAÇÃO ESGOTADO", "", true);
+        if (BotaoInterface(ColunaVersus(acoes, 0, 2), "Nova campanha")) NovaCampanha();
+        else if (BotaoInterface(ColunaVersus(acoes, 1, 2), "Voltar ao menu", false)) IrParaMenu();
     }
 
     void TelaReprovacao(float largura, float altura)

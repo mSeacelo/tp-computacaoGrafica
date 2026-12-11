@@ -1,6 +1,6 @@
 using UnityEngine;
 
-public enum EstadoJogo { Menu, Intro, Lutando, Pausado, VitoriaFase, Derrota, Cinematica, ResultadoAcademico, CreditosAcademicos, Despertar, VersusPreparacao, VersusFimDoRound, VersusResultado }
+public enum EstadoJogo { Menu, Intro, Lutando, Pausado, VitoriaFase, Derrota, Cinematica, ResultadoAcademico, CreditosAcademicos, Despertar, VersusPreparacao, VersusFimDoRound, VersusResultado, GameOverAcademico }
 
 /// Controla o jogo inteiro: menu, as lutas, HUD e telas de vitória/derrota.
 /// Se monta sozinho ao dar Play em QUALQUER cena (não precisa montar nada no editor).
@@ -132,6 +132,7 @@ public partial class Jogo : MonoBehaviour
 
     void IniciarFase(int i)
     {
+        if (EncerrarSePrazoEsgotado()) return;
         LimparFase();
         Time.timeScale = 1f;
         fase = i;
@@ -173,6 +174,8 @@ public partial class Jogo : MonoBehaviour
 
     public void IniciarDespertar(float duracao)
     {
+        // O golpe que dispara o despertar ainda pertence ao combate.
+        ContarTempoDeCombate();
         jogador.CancelarAtaque();
         jogador.vel = Vector2.zero;
         LimparEfeitosDeCombate();
@@ -227,8 +230,9 @@ public partial class Jogo : MonoBehaviour
                 break;
 
             case EstadoJogo.Lutando:
+                ContarTempoDeCombate();
+                if (EncerrarSePrazoEsgotado()) break;
                 if (Teclado.Apertou(Tecla.Esc)) { Time.timeScale = 0f; Mudar(EstadoJogo.Pausado); break; }
-                Progresso.ContarTempo(Time.deltaTime);
                 tempoLuta -= Time.deltaTime;
                 if (boss.Morto) { EncerrarTentativa(!boss.FinalDaCampanha || boss.Etapa2); break; }
                 if (jogador.Morto) { EncerrarTentativa(false); break; }
@@ -245,6 +249,7 @@ public partial class Jogo : MonoBehaviour
                 break;
 
             case EstadoJogo.Despertar:
+                if (EncerrarSePrazoEsgotado()) break;
                 boss.AtualizarDespertar();
                 if (!boss.Transformando) Mudar(EstadoJogo.Lutando);
                 break;
@@ -264,6 +269,11 @@ public partial class Jogo : MonoBehaviour
             case EstadoJogo.Derrota:
                 if (NoEstado > 1f && (Teclado.Apertou(Tecla.Enter) || Teclado.Apertou(Tecla.Espaco))) IniciarFase(fase);
                 if (NoEstado > 1f && (Teclado.Apertou(Tecla.Esc) || Teclado.Apertou(Tecla.M))) IrParaMenu();
+                break;
+
+            case EstadoJogo.GameOverAcademico:
+                if (Teclado.Apertou(Tecla.Enter) || Teclado.Apertou(Tecla.Espaco)) NovaCampanha();
+                else if (Teclado.Apertou(Tecla.Esc) || Teclado.Apertou(Tecla.M)) IrParaMenu();
                 break;
 
             case EstadoJogo.Cinematica:
@@ -358,6 +368,8 @@ public partial class Jogo : MonoBehaviour
             if (estado == EstadoJogo.Cinematica) { DesenharCinematica(largura, altura); return; }
             if (estado == EstadoJogo.ResultadoAcademico) { DesenharResultadoAcademico(largura, altura); return; }
             if (estado == EstadoJogo.CreditosAcademicos) { DesenharCreditosAcademicos(largura, altura); return; }
+
+            if (estado == EstadoJogo.GameOverAcademico) { TelaGameOverAcademico(largura, altura); return; }
 
             HUD(largura);
             DesenharTelasDaLuta(largura, altura);
