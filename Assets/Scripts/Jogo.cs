@@ -24,7 +24,7 @@ public partial class Jogo : MonoBehaviour
     CenarioAnimado cenario;
     float desde;
     bool venceuPorTempo;
-    GUIStyle sTitulo, sRotulo, sNomeCarta, sAcao, sAcaoPrimaria, sTituloPainel, sMensagem, sTempo;
+    GUIStyle sTitulo, sRotulo, sNomeCarta, sAcao, sAcaoPrimaria, sTituloPainel, sMensagem, sTempo, sPrazoGraduacao;
     GUIStyle sHudNome, sHudNomeDireita, sHudDetalhe, sHudDetalheDireita;
     static readonly Color Dourado = new Color(1f, 0.85f, 0.45f);
     static readonly Color Borda = new Color(0.42f, 0.32f, 0.31f);
@@ -342,6 +342,8 @@ public partial class Jogo : MonoBehaviour
         sHudDetalhe = new GUIStyle(sRotulo) { alignment = TextAnchor.MiddleLeft };
         sHudDetalheDireita = new GUIStyle(sHudDetalhe) { alignment = TextAnchor.MiddleRight };
         sTempo = new GUIStyle(sTitulo) { fontSize = 36, padding = new RectOffset() };
+        sPrazoGraduacao = new GUIStyle(sTempo) { fontSize = 26 };
+        sPrazoGraduacao.normal.textColor = new Color(0.55f, 0.88f, 1f);
     }
 
     void OnGUI()
@@ -591,7 +593,7 @@ public partial class Jogo : MonoBehaviour
         if (jogador == null || boss == null) return;
 
         const float margem = 16f;
-        const float larguraTempo = 84f;
+        const float larguraTempo = 116f;
         float centro = largura * 0.5f;
         float larguraPainel = Mathf.Min(380f, (largura - larguraTempo) * 0.5f - 2 * margem);
         float recuo = Mathf.Max(margem, (largura - 1440f) * 0.5f);
@@ -601,6 +603,8 @@ public partial class Jogo : MonoBehaviour
         var painelBoss = new Rect(largura - recuo - larguraPainel, margem, larguraPainel,
             alturaNomeBoss + alturaEtapa + 30f);
         var painelTempo = new Rect(centro - larguraTempo * 0.5f, margem, larguraTempo, 76);
+        var painelPrazo = new Rect(painelTempo.x, painelTempo.yMax + 4, larguraTempo, 58);
+        Moldura(painelPrazo, sPrazoGraduacao.normal.textColor);
         Moldura(painelJogador, Borda);
         Moldura(painelBoss, Borda);
         Moldura(painelTempo, Borda);
@@ -612,7 +616,12 @@ public partial class Jogo : MonoBehaviour
         GUI.Label(new Rect(painelTempo.x, painelTempo.y + 3, larguraTempo, 44),
             Mathf.CeilToInt(Mathf.Max(0f, tempoLuta)).ToString(), sTempo);
         GUI.Label(new Rect(painelTempo.x, painelTempo.y + 47, larguraTempo, 22),
-            "Fase " + (fase + 1) + "/" + Fases.Lista.Length, sRotulo);
+            "Batalha · " + (fase + 1) + "/" + Fases.Lista.Length, sRotulo);
+
+        int restantes = (int)System.Math.Ceiling(Progresso.SegundosRestantes);
+        GUI.Label(new Rect(painelPrazo.x, painelPrazo.y + 3, larguraTempo, 30),
+            $"{restantes / 60:00}:{restantes % 60:00}", sPrazoGraduacao);
+        GUI.Label(new Rect(painelPrazo.x, painelPrazo.y + 32, larguraTempo, 22), "Graduação", sRotulo);
     }
 
     void DesenharHudJogador(Rect r)
