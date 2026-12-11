@@ -1,4 +1,26 @@
-# 4Elements — cenários do ICEA
+# 4Elements: Jornada no ICEA
+
+[![Jogar 4Elements: Jornada no ICEA](play-button.svg)](https://github.com/mSeacelo/tp-computacaoGrafica/releases/latest)
+
+Trabalho da disciplina de Computação Gráfica do curso de Sistemas de Informação da UFOP, no Instituto de Ciências Exatas e Aplicadas (ICEA), em João Monlevade. Davi e Marcelo enfrentam a graduação em um jogo de luta 2D em pixel art. Cada disciplina é um chefe, e a campanha termina na formatura. O projeto parte do 4Elements, jogo de luta elemental feito anteriormente pela dupla, e troca as nações por cinco etapas do curso, ambientadas no campus do ICEA.
+
+## Como jogar
+
+Abra o projeto no Unity 6000.6.12f1 e dê Play em qualquer cena. O jogo se monta sozinho. No menu, escolha **História** para a campanha ou **Versus Local** para dois jogadores no mesmo teclado.
+
+| Ação | História | Versus · Jogador 1 | Versus · Jogador 2 |
+| --- | --- | --- | --- |
+| Mover | A / D ou ← → | A / D | ← → |
+| Pular | W, Espaço ou ↑ | W | ↑ |
+| Golpe leve | L | Q | J |
+| Golpe pesado | P | E | K |
+| Trocar elemento | E | R | L |
+| Estado Avatar (barra cheia) | G | F | Ç / ; ou Shift direito |
+| Pausa | Esc | Esc | Esc |
+
+No menu, 1 / 2 ou ← → escolhem o protagonista. Na preparação do Versus, 1 / 2 trocam os lutadores, ← → escolhem a arena e Enter começa a partida.
+
+## Cenários do ICEA
 
 A primeira etapa da adaptação acadêmica usa seis ilustrações em pixel art do campus do ICEA/UFOP em João Monlevade. Os PNGs em `Assets/Resources/Cenarios/ICEA/` são carregados pela campanha e pelo Versus Local. As fotografias de `referencias/icea/` são insumos locais de referência artística.
 
@@ -47,7 +69,7 @@ Os sprites em `Assets/Resources/Academico/Redesign/` foram desenhados diretament
 
 - **História** inicia uma campanha com o protagonista selecionado. A abertura de 10,6 segundos ocorre uma vez ao iniciar o jogo. A sequência de ingresso tem cinco cenas e antecede a primeira batalha. Enter ou Esc pula as sequências.
 - **Reprovação.** Cada derrota registra uma reprovação na disciplina atual. Uma nova tentativa preserva as aprovações e reduz a vida, o dano e a frequência do chefe em 5 pontos percentuais por reprovação, com piso de 75%. Os avisos dos obstáculos duram um pouco mais a cada reprovação. A opção **Continuar campanha** retoma a primeira disciplina pendente durante a mesma sessão do jogo.
-- **Formatura.** A cerimônia exige a vitória definitiva no último combate. O histórico final registra aprovações, reprovações e tentativas. O tempo exibido soma apenas os períodos de combate ativo de todas as tentativas. Pausa, menu e cenas ficam fora dessa soma. O projeto ainda usa o limite de cada batalha, sem um prazo global para a graduação.
+- **Formatura.** A cerimônia exige a vitória definitiva no último combate. O histórico final registra aprovações, reprovações e tentativas. O tempo exibido soma apenas os períodos de combate ativo de todas as tentativas. Pausa, menu e cenas ficam fora dessa soma. Além do limite de cada batalha, a graduação tem um prazo de 10 minutos de combate. Quando ele acaba, a campanha termina em Game Over.
 
 Davi e Marcelo aparecem com os sprites originais nas cenas de chegada e caminhada. Os figurinos de formatura, o palco e os acessórios estão em `Assets/Resources/Academico/Cinema/`. As cenas usam movimentos de câmera, enquadramento, luz, partículas e animação de sprites em tempo real.
 
