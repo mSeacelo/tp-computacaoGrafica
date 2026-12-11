@@ -1,6 +1,10 @@
 # 4Elements: Jornada no ICEA
 
-[![Jogar 4Elements: Jornada no ICEA](play-button.svg)](https://github.com/mSeacelo/tp-computacaoGrafica/releases/latest)
+<div align="center">
+  <a href="https://mseacelo.github.io/tp-computacaoGrafica/" target="_blank">
+    <img src="play-button.svg" alt="4Elements: Jornada no ICEA" width="460" />
+  </a>
+</div>
 
 Trabalho da disciplina de Computação Gráfica do curso de Sistemas de Informação da UFOP, no Instituto de Ciências Exatas e Aplicadas (ICEA), em João Monlevade. Davi e Marcelo enfrentam a graduação em um jogo de luta 2D em pixel art. Cada disciplina é um chefe, e a campanha termina na formatura. O projeto parte do 4Elements, jogo de luta elemental feito anteriormente pela dupla, e troca as nações por cinco etapas do curso, ambientadas no campus do ICEA.
 
