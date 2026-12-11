@@ -188,42 +188,66 @@ public partial class Jogo
         return textura;
     }
 
-    void Letreiro(float largura, float altura, float t)
-    {
-        if (t < 3f || Event.current.type != EventType.Repaint) return;
-        if (letrasAbertura == null)
-        {
-            var e = Letra("11111100001000011110100001000011111");
-            var l = Letra("10000100001000010000100001000011111");
-            var n = Letra("10001110011010110011100011000110001");
-            var s = Letra("01111100001000001110000010000111110");
-            var m = Letra("10001110111010110101100011000110001");
-            var quatro = Letra("10010100101001011111000100001000010");
-            var letraT = Letra("11111001000010000100001000010000100");
-            letrasAbertura = new[] { quatro, e, l, e, m, e, n, letraT, s };
-        }
+        // Título pixelado da abertura. Cada letra tem 5 × 7 pixels: 35 caracteres "0"/"1",
+        // lidos linha a linha, de cima para baixo. Espaços não precisam de desenho.
+        const string TituloAbertura = "4ELEMENTS: Jornada no ICEA";
 
-        float pixel = Mathf.Floor(Mathf.Min(15f, (largura - 68f) / 56f));
-        float x0 = (largura - pixel * 53f) * 0.5f;
-        Color anterior = GUI.color;
-        for (int i = 0; i < letrasAbertura.Length; i++)
+        static readonly System.Collections.Generic.Dictionary<char, string> DesenhoDasLetras =
+            new System.Collections.Generic.Dictionary<char, string>
         {
-            float faseLetra = Mathf.SmoothStep(0, 1, Mathf.InverseLerp(3f + i * 0.24f, 3.68f + i * 0.24f, t));
-            if (faseLetra <= 0f) continue;
-            float x = x0 + i * pixel * 6f;
-            float y = altura * 0.25f - (1f - faseLetra) * 42f;
-            float brilho = Mathf.Exp(-Mathf.Pow((t - 6.1f - i * 0.08f) * 3.4f, 2));
-            GUI.color = new Color(0.14f, 0.11f, 0.25f, faseLetra * 0.9f);
-            GUI.DrawTexture(new Rect(x + 5, y + 13, pixel * 5, pixel * 7), letrasAbertura[i]);
-            GUI.color = new Color(0.56f, 0.29f, 0.26f, faseLetra);
-            GUI.DrawTexture(new Rect(x + 2, y + 8, pixel * 5, pixel * 7), letrasAbertura[i]);
-            GUI.color = new Color(1f, 0.77f + 0.2f * brilho, 0.43f + 0.47f * brilho, faseLetra);
-            GUI.DrawTexture(new Rect(x, y, pixel * 5, pixel * 7), letrasAbertura[i]);
+            ['4'] = "10010100101001011111000100001000010",
+            ['E'] = "11111100001000011110100001000011111",
+            ['L'] = "10000100001000010000100001000011111",
+            ['M'] = "10001110111010110101100011000110001",
+            ['N'] = "10001110011010110011100011000110001",
+            ['T'] = "11111001000010000100001000010000100",
+            ['S'] = "01111100001000001110000010000111110",
+            [':'] = "00000011000110000000011000110000000",
+            ['J'] = "00111000100001000010000101001001100",
+            ['o'] = "00000000000111010001100011000101110",
+            ['r'] = "00000000001011011001100001000010000",
+            ['n'] = "00000000001011011001100011000110001",
+            ['a'] = "00000000000111000001011111000101111",
+            ['d'] = "00001000010110110011100011000101111",
+            ['I'] = "01110001000010000100001000010001110",
+            ['C'] = "01110100011000010000100001000101110",
+            ['A'] = "01110100011000111111100011000110001",
+        };
+
+        void Letreiro(float largura, float altura, float t)
+        {
+            if (t < 3f || Event.current.type != EventType.Repaint) return;
+            if (letrasAbertura == null)
+            {
+                letrasAbertura = new Texture2D[TituloAbertura.Length];
+                for (int i = 0; i < TituloAbertura.Length; i++)
+                    if (TituloAbertura[i] != ' ') letrasAbertura[i] = Letra(DesenhoDasLetras[TituloAbertura[i]]);
+            }
+
+            int total = letrasAbertura.Length;
+            float colunas = total * 6f - 1f;                 // 5 pixels por letra + 1 de espaço entre elas
+            float pixel = Mathf.Floor(Mathf.Min(15f, (largura - 68f) / (colunas + 3f)));
+            float x0 = (largura - pixel * colunas) * 0.5f;
+            float entrada = 2.16f / total;                   // todas as letras entram em ~2,2 s, como antes
+            float onda = 0.72f / total;                      // brilho que percorre o título
+            Color anterior = GUI.color;
+            for (int i = 0; i < total; i++)
+            {
+                if (letrasAbertura[i] == null) continue;     // espaço
+                float faseLetra = Mathf.SmoothStep(0, 1, Mathf.InverseLerp(3f + i * entrada, 3.68f + i * entrada, t));
+                if (faseLetra <= 0f) continue;
+                float x = x0 + i * pixel * 6f;
+                float y = altura * 0.25f - (1f - faseLetra) * 42f;
+                float brilho = Mathf.Exp(-Mathf.Pow((t - 6.1f - i * onda) * 3.4f, 2));
+                GUI.color = new Color(0.14f, 0.11f, 0.25f, faseLetra * 0.9f);
+                GUI.DrawTexture(new Rect(x + 5, y + 13, pixel * 5, pixel * 7), letrasAbertura[i]);
+                GUI.color = new Color(0.56f, 0.29f, 0.26f, faseLetra);
+                GUI.DrawTexture(new Rect(x + 2, y + 8, pixel * 5, pixel * 7), letrasAbertura[i]);
+                GUI.color = new Color(1f, 0.77f + 0.2f * brilho, 0.43f + 0.47f * brilho, faseLetra);
+                GUI.DrawTexture(new Rect(x, y, pixel * 5, pixel * 7), letrasAbertura[i]);
+            }
+            GUI.color = anterior;
         }
-        GUI.color = anterior;
-        TextoComAlfa(new Rect(30, altura * 0.44f, largura - 60, 50), "JORNADA NO ICEA", sNomeCarta,
-            Mathf.InverseLerp(5.35f, 6.25f, t));
-    }
 
     void DesenharResultadoAcademico(float largura, float altura)
     {
